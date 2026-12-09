@@ -31,6 +31,7 @@ import {
   removeMember,
   updateLink,
 } from "@/board/links";
+import { shirtOf } from "@/board/players";
 import { sceneSpan } from "@/board/range";
 import { isHighlighted, setHighlight } from "@/board/scenes";
 import { ColorPicker } from "@/components/ui/ColorPicker";
@@ -141,7 +142,7 @@ export function LinkPanel({
   const numberOf = (id: string) => {
     for (const team of doc.teams) {
       const p = team.players.find((x) => x.id === id);
-      if (p) return p.number;
+      if (p) return shirtOf(p);
     }
     return "?";
   };
@@ -783,7 +784,10 @@ export function LinkCard({
   const { t } = i18n;
   const link = doc.links.find((l) => l.id === linkId);
   if (!link) return null;
-  const numberOf = (id: string) => doc.teams.flatMap((team) => team.players).find((p) => p.id === id)?.number ?? "?";
+  const numberOf = (id: string) => {
+    const player = doc.teams.flatMap((team) => team.players).find((p) => p.id === id);
+    return player ? shirtOf(player) : "?";
+  };
   const onChange = (patch: Partial<Omit<Link, "id">>, merge?: string) =>
     onDocChange(updateLink(doc, link.id, patch), merge);
   const lit = isHighlighted(doc.scenes[sceneIndex], link.id);

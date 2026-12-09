@@ -18,6 +18,7 @@ import { SPORT_IDS } from "@/board/types";
 import { boardDocSchema, teamShapeSchema } from "@/board/schema";
 import { migrate } from "@/board/migrate";
 import { replaceTeamLinks } from "@/board/links";
+import { MAX_SHIRT, shirtOf } from "@/board/players";
 import { createBoardDoc, sidesFor, type LineNamer, type TeamSpec } from "@/formations";
 import { contrastOn } from "@/lib/color";
 import { msg, type Message } from "@/i18n/core";
@@ -65,9 +66,11 @@ export function teamToSetup(doc: BoardDoc, index: 0 | 1): SetupTeam {
     ...(team.pattern ? { pattern: team.pattern } : {}),
     // A hand-drawn shape travels whole (D122); only a catalogue formation is a name.
     ...(team.shape ? { shape: team.shape } : { formation: team.formation ?? sidesFor(doc.sport)[index].formation }),
-    players: team.players.map((p) =>
-      p.label ? { number: p.number, label: p.label } : { number: p.number },
-    ),
+    players: team.players.map((p) => ({
+      number: p.number,
+      ...(p.shirt ? { shirt: p.shirt } : {}),
+      ...(p.label ? { label: p.label } : {}),
+    })),
     links: doc.links
       .filter((l) => l.members.every((m) => ids.has(m)))
       .map((l) => ({
@@ -100,6 +103,7 @@ export function toSetupJson(doc: BoardDoc): string {
 
 export const setupPlayerSchema = z.object({
   number: z.number().int().min(0).max(99).optional(),
+  shirt: z.string().min(1).max(MAX_SHIRT).optional(),
   label: z.string().max(40).optional(),
 });
 
@@ -351,8 +355,10 @@ export function duplicateNumber(players?: { number?: number }[]): boolean {
   return new Set(listed).size !== listed.length;
 }
 
-const numberFor = (team: BoardDoc["teams"][0], id: string): string =>
-  String(team.players.find((p) => p.id === id)?.number ?? "?");
+const numberFor = (team: BoardDoc["teams"][0], id: string): string => {
+  const player = team.players.find((p) => p.id === id);
+  return player ? shirtOf(player) : "?";
+};
 
 /**
  * The first few zod issues, wrapped in a sentence that IS translated.

@@ -149,7 +149,8 @@ import {
   removePlayer,
   setKeeper,
   setPlayerLabel,
-  setPlayerNumber,
+  setPlayerShirt,
+  shirtOf,
   switchSide,
 } from "@/board/players";
 import {
@@ -936,7 +937,7 @@ export function Editor({ initialDoc }: Props = {}) {
   const onRemovePlayer = (id: string) => {
     const player = doc.teams.flatMap((team) => team.players).find((p) => p.id === id);
     setDoc(removePlayer(doc, id));
-    if (player) notify(t("toast.playerRemoved", { number: player.number }));
+    if (player) notify(t("toast.playerRemoved", { number: shirtOf(player) }));
   };
 
   const onDelayChange = (ms: number | null) => {
@@ -1735,7 +1736,7 @@ export function Editor({ initialDoc }: Props = {}) {
         setDoc(players.reduce((next, p) => removePlayer(next, p.id), doc));
         notify(
           players.length === 1
-            ? t("toast.playerRemoved", { number: players[0].number })
+            ? t("toast.playerRemoved", { number: shirtOf(players[0]) })
             : t("toast.playersRemoved", { count: players.length }),
         );
         return;
@@ -2215,7 +2216,7 @@ export function Editor({ initialDoc }: Props = {}) {
                 onClearPaths={onClearPaths}
                 canStraighten={canStraighten}
                 onRename={(id, label) => setDoc(setPlayerLabel(doc, id, label), `label:${id}`)}
-                onRenumber={(id, n) => setDoc(setPlayerNumber(doc, id, n), `number:${id}`)}
+                onShirt={(id, text) => setDoc(setPlayerShirt(doc, id, text), `number:${id}`)}
                 onTravelChange={onTravelChange}
                 onDelayChange={onDelayChange}
                 onRunStyleChange={onRunStyleChange}

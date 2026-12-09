@@ -18,7 +18,7 @@ import {
   shapeOf,
 } from ".";
 import { boardDocSchema } from "@/board/schema";
-import { setPlayerLabel, setPlayerNumber } from "@/board/players";
+import { setPlayerLabel, setPlayerNumber, setPlayerShirt } from "@/board/players";
 import type { BoardDoc } from "@/board/types";
 import { TOKEN_RADIUS } from "@/board/render";
 
@@ -392,6 +392,12 @@ describe("changing formation", () => {
     const before = doc.teams[0].players.map((p) => p.label);
     const after = change(doc, "3-5-2").teams[0].players.map((p) => p.label);
     expect(after).toEqual(before);
+  });
+
+  it("keeps the squad's shirt texts", () => {
+    const doc = setPlayerShirt(named(), named().teams[0].players[3].id, "5L");
+    const after = change(doc, "3-5-2").teams[0].players[3];
+    expect(after.shirt).toBe("5L");
   });
 
   it("keeps the squad's numbers", () => {

@@ -23,7 +23,7 @@ import { MAX_FLOW_SPEED, MIN_FLOW_SPEED } from "./timeline";
 import { MAX_SCENE_ZOOM } from "./camera";
 import { MAX_NOTE_CHARS, MAX_SCENES, MAX_SCENE_NAME, MAX_SPOTLIGHT } from "./scenes";
 import { MAX_LINKS, MAX_LINK_NAME, MAX_MEMBERS } from "./links";
-import { MAX_LABEL, MAX_SQUAD, MAX_TEAM_NAME } from "./players";
+import { MAX_LABEL, MAX_SHIRT, MAX_SQUAD, MAX_TEAM_NAME } from "./players";
 
 const vec2 = z.object({ x: z.number().finite(), y: z.number().finite() });
 
@@ -32,6 +32,7 @@ const pathCurve = z.object({ c1: vec2, c2: vec2 });
 const player = z.object({
   id: z.string().min(1),
   number: z.number().int().min(0).max(99),
+  shirt: z.string().min(1).max(MAX_SHIRT).optional(),
   label: z.string().max(MAX_LABEL),
 });
 

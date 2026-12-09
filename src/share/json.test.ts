@@ -4,6 +4,7 @@ import { boardFromTracks } from "@/import";
 import { boardDocSchema } from "@/board/schema";
 import { addSceneAfter, setCarrier } from "@/board/scenes";
 import { createLink } from "@/board/links";
+import { setPlayerShirt } from "@/board/players";
 import { AWAY, HOME, changeFormation, createBoardDoc, shapeOf } from "@/formations";
 import type { BoardDoc } from "@/board/types";
 import { say } from "@/i18n/core";
@@ -180,6 +181,14 @@ describe("setup export", () => {
     // were interleaved in the document come back grouped.
     const members = (d: BoardDoc) => new Set(d.links.map((l) => l.members.join(",")));
     expect(members(back)).toEqual(members(doc));
+  });
+
+  it("carries a shirt's text, and re-imports it", () => {
+    const doc = setPlayerShirt(createBoardDoc(), "home-9", "5L");
+    const setup = JSON.parse(toSetupJson(doc));
+    expect(setup.teams[0].players).toContainEqual({ number: 9, shirt: "5L" });
+    const back = ok(toSetupJson(doc));
+    expect(back.teams[0].players).toEqual(doc.teams[0].players);
   });
 
   it("drops a link spanning both teams, which no side's list can hold", () => {

@@ -9,11 +9,14 @@ import type { BoardDoc, Player, Scene, Team, Vec2 } from "./types";
 import { pruneLinks } from "./links";
 import { contrastOn } from "@/lib/color";
 
-/** The name to show for a player: their label if given, otherwise their number. */
+/** What a player's token reads: the shirt text if given, otherwise the number. */
+export const shirtOf = (player: Player): string => player.shirt ?? String(player.number);
+
+/** The name to show for a player: their label if given, otherwise their shirt. */
 export function displayName(doc: BoardDoc, id: string): string {
   for (const team of doc.teams) {
     const p = team.players.find((x) => x.id === id);
-    if (p) return p.label.trim() || String(p.number);
+    if (p) return p.label.trim() || shirtOf(p);
   }
   return id;
 }
@@ -75,7 +78,9 @@ function patchPlayer(doc: BoardDoc, id: string, fields: Partial<Omit<Player, "id
     const i = team.players.findIndex((p) => p.id === id);
     if (i < 0) return team;
     const players = team.players.slice();
-    players[i] = { ...players[i], ...fields };
+    const next: Player = { ...players[i], ...fields };
+    if (next.shirt === undefined) delete next.shirt;
+    players[i] = next;
     touched = true;
     return { ...team, players };
   }) as [Team, Team];
@@ -109,7 +114,26 @@ export function shirtClash(doc: BoardDoc, id: string, number: number): Player | 
 export function setPlayerNumber(doc: BoardDoc, id: string, number: number): BoardDoc {
   if (!Number.isFinite(number)) return doc;
   const wanted = Math.max(0, Math.min(99, Math.round(number)));
-  return shirtClash(doc, id, wanted) ? doc : patchPlayer(doc, id, { number: wanted });
+  if (shirtClash(doc, id, wanted)) return doc;
+  return patchPlayer(doc, id, { number: wanted, shirt: undefined });
+}
+
+/** A whole number the schema accepts as a shirt number, or null. */
+export function asShirtNumber(text: string): number | null {
+  const n = Number(text);
+  return text.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 99 ? n : null;
+}
+
+/**
+ * What the token reads. A whole number from 0 to 99 is a renumber, and clears any shirt text;
+ * anything else is shown in place of the number, which stays underneath. Two players may
+ * share a shirt text — only numbers clash.
+ */
+export function setPlayerShirt(doc: BoardDoc, id: string, text: string): BoardDoc {
+  const number = asShirtNumber(text);
+  if (number !== null) return setPlayerNumber(doc, id, number);
+  const shirt = text.trim().slice(0, MAX_SHIRT);
+  return shirt ? patchPlayer(doc, id, { shirt }) : doc;
 }
 
 // ---------------------------------------------------------------- squad size
@@ -118,6 +142,8 @@ export function setPlayerNumber(doc: BoardDoc, id: string, number: number): Boar
 export const MAX_SQUAD = 30;
 /** The longest a player's label may be. */
 export const MAX_LABEL = 40;
+/** The longest a player's shirt text may be. */
+export const MAX_SHIRT = 3;
 /** The longest a team's name may be. */
 export const MAX_TEAM_NAME = 60;
 

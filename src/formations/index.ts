@@ -505,7 +505,7 @@ export type TeamSpec = {
    * name and number a starting eleven without having to know which shirt the
    * preset would otherwise have handed out.
    */
-  squad?: { number?: number; label?: string }[];
+  squad?: { number?: number; shirt?: string; label?: string }[];
   /** A hand-drawn shape to lay out instead of `formation` (D122). */
   shape?: TeamShape;
 };
@@ -600,7 +600,7 @@ export function buildTeam(
     const id = `${spec.id}-${number}`;
     ids.push(id);
 
-    players.push({ id, number, label: override?.label ?? "" });
+    players.push({ id, number, ...(override?.shirt ? { shirt: override.shirt } : {}), label: override?.label ?? "" });
     positions[id] = {
       x: spec.direction === "left" ? slot.depth * pitch.length : (1 - slot.depth) * pitch.length,
       // Mirror across the width too, so the two sides are not a straight copy
@@ -873,7 +873,7 @@ export function changeFormation(
       pattern: team.pattern,
       formation: typeof formation === "string" ? formation : base.formation,
       ...(typeof formation === "string" ? {} : { shape: formation }),
-      squad: team.players.map((p) => ({ number: p.number, label: p.label })),
+      squad: team.players.map((p) => ({ number: p.number, shirt: p.shirt, label: p.label })),
     },
     lineName,
   );

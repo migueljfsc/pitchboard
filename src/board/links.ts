@@ -153,7 +153,7 @@ export function createLink(
       ordered.push(player.id);
       // Same rule as players.displayName, inlined to keep this module free of a
       // cycle: players.ts needs pruneLinks from here.
-      names.push(player.label.trim() || String(player.number));
+      names.push(player.label.trim() || (player.shirt ?? String(player.number)));
     }
   }
   if (ordered.length < 2) return doc;

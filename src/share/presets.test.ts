@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AWAY, changeFormation, createBoardDoc, shapeOf } from "@/formations";
-import { addPlayer, setPlayerLabel, setPlayerNumber } from "@/board/players";
+import { addPlayer, setPlayerLabel, setPlayerNumber, setPlayerShirt } from "@/board/players";
 import { createLink } from "@/board/links";
 import { addSceneAfter } from "@/board/scenes";
 import { memoryStore } from "./storage";
@@ -48,6 +48,16 @@ describe("presetFrom", () => {
     expect(preset.players?.map((p) => p.number)).toEqual(
       doc.teams[0].players.map((p) => p.number),
     );
+  });
+
+  it("carries a shirt's text through a save, the server row and an apply", () => {
+    const doc = setPlayerShirt(namedBoard(), "home-9", "5R");
+    const preset = presetFrom(doc, 0, []);
+    const row = presetFromRow({ id: preset.id, label: preset.label, body: serialisePreset(preset) });
+    if (!row) throw new Error("row did not parse");
+    const out = applyPreset(createBoardDoc(), 0, row);
+    if (!out.ok) throw new Error(out.error.key);
+    expect(out.doc.teams[0].players.find((p) => p.number === 9)?.shirt).toBe("5R");
   });
 
   it("mints an id that does not collide", () => {

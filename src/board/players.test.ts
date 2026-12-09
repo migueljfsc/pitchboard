@@ -8,7 +8,9 @@ import {
   setKeeper,
   setPlayerLabel,
   setPlayerNumber,
+  setPlayerShirt,
   shirtClash,
+  shirtOf,
   switchSide,
   teamOf,
 } from "./players";
@@ -67,6 +69,52 @@ describe("setPlayerNumber", () => {
   it("rejects a non-finite number rather than corrupting the document", () => {
     const doc = createBoardDoc();
     expect(setPlayerNumber(doc, A, NaN)).toBe(doc);
+  });
+});
+
+describe("setPlayerShirt", () => {
+  const playerOf = (d: BoardDoc, id = A) => d.teams[0].players.find((p) => p.id === id)!;
+
+  it("shows text in place of the number, which stays underneath", () => {
+    const doc = setPlayerShirt(createBoardDoc(), A, "5L");
+    expect(shirtOf(playerOf(doc))).toBe("5L");
+    expect(playerOf(doc).number).toBe(9);
+    expect(displayName(doc, A)).toBe("5L");
+    expect(boardDocSchema.safeParse(doc).success).toBe(true);
+  });
+
+  it("trims and caps at three characters", () => {
+    const doc = setPlayerShirt(createBoardDoc(), A, "  CAPT ");
+    expect(playerOf(doc).shirt).toBe("CAP");
+  });
+
+  it("treats a whole number as a renumber, clearing the text", () => {
+    const doc = setPlayerShirt(setPlayerShirt(createBoardDoc(), A, "5L"), A, "23");
+    expect(playerOf(doc).number).toBe(23);
+    expect(playerOf(doc)).not.toHaveProperty("shirt");
+    expect(shirtOf(playerOf(doc))).toBe("23");
+  });
+
+  it("refuses a number the side already wears, and leaves the text", () => {
+    const doc = setPlayerShirt(createBoardDoc(), A, "5L");
+    expect(setPlayerShirt(doc, A, "10")).toBe(doc);
+  });
+
+  it("lets two players share a text", () => {
+    const doc = setPlayerShirt(setPlayerShirt(createBoardDoc(), A, "ST"), B, "ST");
+    expect(shirtOf(playerOf(doc, A))).toBe("ST");
+    expect(shirtOf(playerOf(doc, B))).toBe("ST");
+  });
+
+  it("ignores blank text", () => {
+    const doc = createBoardDoc();
+    expect(setPlayerShirt(doc, A, "  ")).toBe(doc);
+  });
+
+  it("rejects text longer than the token holds on load", () => {
+    const doc = createBoardDoc();
+    doc.teams[0].players[0] = { ...doc.teams[0].players[0], shirt: "TOOLONG" };
+    expect(boardDocSchema.safeParse(doc).success).toBe(false);
   });
 });
 

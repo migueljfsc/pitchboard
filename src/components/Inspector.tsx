@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { BoardDoc, Player, RunEnd, RunStart } from "@/board/types";
 import { BALL_ID } from "@/board/types";
-import { MAX_LABEL, displayName, keeperOf, shirtClash } from "@/board/players";
+import { MAX_LABEL, MAX_SHIRT, asShirtNumber, displayName, keeperOf, shirtClash, shirtOf } from "@/board/players";
 import { sportOf } from "@/board/sports";
 import type { Carry } from "@/board/interaction";
 import {
@@ -30,7 +30,6 @@ import {
 } from "@/board/timeline";
 import { cn } from "@/lib/utils";
 import { NumberField } from "@/components/ui/NumberField";
-import { Stepper } from "@/components/ui/Stepper";
 import { ColorPicker } from "@/components/ui/ColorPicker";
 import { Clipped } from "@/components/ui/Clipped";
 import { useI18n } from "@/i18n/context";
@@ -64,7 +63,7 @@ type Props = {
   /** True when a selected entity has a curved run in this scene to put back. */
   canStraighten: boolean;
   onRename: (playerId: string, label: string) => void;
-  onRenumber: (playerId: string, number: number) => void;
+  onShirt: (playerId: string, text: string) => void;
   onTravelChange: (ms: number | null) => void;
   onDelayChange: (ms: number | null) => void;
   /** How the selected players' runs into this scene start and finish. */
@@ -121,7 +120,7 @@ export function Inspector({
   onClearPaths,
   canStraighten,
   onRename,
-  onRenumber,
+  onShirt,
   onTravelChange,
   onDelayChange,
   onRunStyleChange,
@@ -269,7 +268,7 @@ export function Inspector({
             player={player}
             nameRef={nameRef}
             onRename={onRename}
-            onRenumber={onRenumber}
+            onShirt={onShirt}
           />
         )}
         {!player && !ballOnly && (
@@ -558,15 +557,15 @@ export function Inspector({
 /** The selected player's token as the board draws it: his kit and his number. */
 function Token({ doc, id }: { doc: BoardDoc; id: string }) {
   const team = doc.teams.find((t) => t.players.some((p) => p.id === id));
-  const number = team?.players.find((p) => p.id === id)?.number;
-  if (!team) return null;
+  const player = team?.players.find((p) => p.id === id);
+  if (!team || !player) return null;
   return (
     <span
       aria-hidden
       className="flex size-6 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold ring-1 ring-white/25"
       style={{ background: team.color, color: team.textColor }}
     >
-      {number}
+      {shirtOf(player)}
     </span>
   );
 }
@@ -866,22 +865,21 @@ function IdentityFields({
   player,
   nameRef,
   onRename,
-  onRenumber,
+  onShirt,
 }: {
   doc: BoardDoc;
   player: Player;
   nameRef: React.RefObject<HTMLInputElement | null>;
   onRename: (playerId: string, label: string) => void;
-  onRenumber: (playerId: string, number: number) => void;
+  onShirt: (playerId: string, text: string) => void;
 }) {
-  /** null while the field is showing the committed number rather than a draft. */
+  /** null while the field is showing the committed shirt rather than a draft. */
   const { t } = useI18n();
   const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? String(player.number);
+  const text = draft ?? shirtOf(player);
 
-  const wanted = Number(text);
-  const valid = text.trim() !== "" && Number.isInteger(wanted) && wanted >= 0 && wanted <= 99;
-  const clash = valid ? shirtClash(doc, player.id, wanted) : null;
+  const wanted = asShirtNumber(text);
+  const clash = wanted !== null ? shirtClash(doc, player.id, wanted) : null;
 
   /** The next shirt along that nobody else on the team wears, or null at the end. */
   const nextFree = (direction: 1 | -1): number | null => {
@@ -894,7 +892,7 @@ function IdentityFields({
     const n = nextFree(direction);
     if (n === null) return;
     setDraft(null);
-    onRenumber(player.id, n);
+    onShirt(player.id, String(n));
   };
 
   return (
@@ -907,7 +905,7 @@ function IdentityFields({
             value={player.label}
             maxLength={MAX_LABEL}
             onChange={(e) => onRename(player.id, e.target.value)}
-            placeholder={t("inspect.playerPlaceholder", { number: player.number })}
+            placeholder={t("inspect.playerPlaceholder", { number: shirtOf(player) })}
             className="w-full rounded border border-ink-600 bg-ink-900 px-2 py-1 text-xs text-ink-200 outline-none transition placeholder:text-ink-400 hover:border-ink-400 focus:border-accent"
           />
         </label>
@@ -923,20 +921,15 @@ function IdentityFields({
           >
             <input
               type="text"
-              inputMode="numeric"
               value={text}
+              maxLength={MAX_SHIRT}
               aria-invalid={clash !== null}
               onChange={(e) => {
-                setDraft(e.target.value);
-                const n = Number(e.target.value);
-                if (
-                  e.target.value.trim() !== "" &&
-                  Number.isInteger(n) &&
-                  n >= 0 &&
-                  n <= 99 &&
-                  !shirtClash(doc, player.id, n)
-                ) {
-                  onRenumber(player.id, n);
+                const value = e.target.value;
+                setDraft(value);
+                const n = asShirtNumber(value);
+                if (n !== null ? !shirtClash(doc, player.id, n) : value.trim() !== "") {
+                  onShirt(player.id, value);
                 }
               }}
               onKeyDown={(e) => {
@@ -950,15 +943,6 @@ function IdentityFields({
                 clash ? "text-red-300" : "text-ink-200",
               )}
             />
-            <Stepper
-              className="border-l border-ink-600"
-              upLabel={t("field.increase", { label: t("inspect.number") })}
-              downLabel={t("field.decrease", { label: t("inspect.number") })}
-              upDisabled={nextFree(1) === null}
-              downDisabled={nextFree(-1) === null}
-              onUp={() => step(1)}
-              onDown={() => step(-1)}
-            />
           </span>
         </label>
       </div>
@@ -966,7 +950,7 @@ function IdentityFields({
       {clash && (
         <p role="alert" className="text-[11px] leading-relaxed text-red-300">
           {t("inspect.clash", {
-            who: clash.label.trim() || t("inspect.playerPlaceholder", { number: clash.number }),
+            who: clash.label.trim() || t("inspect.playerPlaceholder", { number: shirtOf(clash) }),
             number: clash.number,
           })}
         </p>

@@ -15,8 +15,10 @@ export type PathCurve = { c1: Vec2; c2: Vec2 };
 
 export type Player = {
   id: string;
-  /** Shirt number shown on the token. */
+  /** Shirt number shown on the token, unless `shirt` stands in for it. */
   number: number;
+  /** Up to three characters shown on the token in place of the number ("5L"). */
+  shirt?: string;
   /** Surname or free text, rendered under the token. */
   label: string;
 };

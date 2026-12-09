@@ -29,9 +29,9 @@ import { ANTENNA_COLORS } from "./volleyball";
 import { RING_COLOR } from "./court";
 import { surfaceOf } from "./surfaces";
 import { BALL_ID } from "./types";
-import { TEXT_FONT_FAMILY } from "./glyphs";
+import { TEXT_FONT_FAMILY, textAdvance } from "./glyphs";
 import { lightsAnything } from "./highlights";
-import { keeperOf } from "./players";
+import { keeperOf, shirtOf } from "./players";
 import {
   BALL_RADIUS,
   PITCH_PADDING,
@@ -217,7 +217,7 @@ export function drawBoard(
       const p = frame.positions[player.id];
       if (!p) continue;
       const kit = kitOf(team, player.id);
-      drawToken(ctx, p, player.number, player.label, kit.color, kit.textColor, {
+      drawToken(ctx, p, shirtOf(player), player.label, kit.color, kit.textColor, {
         selected: view.selection?.has(player.id) ?? false,
         focusIn: view.focusIn,
         hovered: view.interactive && view.hover === player.id,
@@ -986,7 +986,7 @@ function drawBillboards(
           billboard(ctx, p, at, () => {
             drawGroundShadow(ctx, p, TOKEN_RADIUS * scale);
             const kit = kitOf(team, player.id);
-            drawToken(ctx, p, player.number, player.label, kit.color, kit.textColor, {
+            drawToken(ctx, p, shirtOf(player), player.label, kit.color, kit.textColor, {
               selected: view.selection?.has(player.id) ?? false,
               focusIn: view.focusIn,
               hovered: view.interactive && view.hover === player.id,
@@ -1121,7 +1121,7 @@ const GHOST_SIZE = 0.78;
 function drawGhost(
   ctx: Ctx,
   p: Vec2,
-  number: number,
+  shirt: string,
   color: string,
   rotated: boolean,
   scale: number,
@@ -1140,11 +1140,11 @@ function drawGhost(
   ctx.stroke();
 
   upright(ctx, p, rotated, () => {
-    ctx.font = `600 ${0.9 * scale}px Inter, system-ui, -apple-system, sans-serif`;
+    ctx.font = `600 ${0.9 * scale * shirtFit(shirt)}px Inter, system-ui, -apple-system, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = color;
-    ctx.fillText(String(number), 0, 0.05 * scale);
+    ctx.fillText(shirt, 0, 0.05 * scale);
   });
 
   ctx.restore();
@@ -1183,7 +1183,7 @@ function drawGhosts(
       for (const player of team.players) {
         const p = scene.positions[player.id];
         if (!p) continue;
-        wrap(p, () => drawGhost(ctx, p, player.number, team.color, rotated, scale));
+        wrap(p, () => drawGhost(ctx, p, shirtOf(player), team.color, rotated, scale));
       }
     }
 
@@ -2539,10 +2539,19 @@ function drawStripes(ctx: Ctx, p: Vec2, radius: number, state: TokenState): void
   ctx.restore();
 }
 
+/** The widest shirt set at full size, in ems: two digits. */
+const SHIRT_FIT_EM = 1.35;
+
+/**
+ * The scale that keeps a shirt within two digits' width. Looked up rather than measured, so a
+ * token reads the same wherever it is drawn; every number 0–99 is 1.
+ */
+const shirtFit = (shirt: string): number => Math.min(1, SHIRT_FIT_EM / textAdvance(shirt));
+
 function drawToken(
   ctx: Ctx,
   p: Vec2,
-  number: number,
+  shirt: string,
   label: string,
   color: string,
   textColor: string,
@@ -2559,7 +2568,7 @@ function drawToken(
     drawFocusRing(ctx, p, radius, 0.42 * k, k, state);
     ctx.save();
     ctx.globalAlpha *= state.alpha;
-    drawToken(ctx, p, number, label, color, textColor, {
+    drawToken(ctx, p, shirt, label, color, textColor, {
       ...state,
       alpha: 1,
       selected: false,
@@ -2608,7 +2617,7 @@ function drawToken(
 
   // Text is anchored to the token but never turns with the board.
   upright(ctx, p, state.rotated ?? false, () => {
-    ctx.font = `600 ${1.25 * k}px Inter, system-ui, -apple-system, sans-serif`;
+    ctx.font = `600 ${1.25 * k * shirtFit(shirt)}px Inter, system-ui, -apple-system, sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -2620,11 +2629,11 @@ function drawToken(
       ctx.strokeStyle = "rgba(0,0,0,0.7)";
       ctx.lineWidth = 0.26 * k;
       ctx.lineJoin = "round";
-      ctx.strokeText(String(number), 0, 0.05 * k);
+      ctx.strokeText(shirt, 0, 0.05 * k);
     }
 
     ctx.fillStyle = textColor;
-    ctx.fillText(String(number), 0, 0.05 * k);
+    ctx.fillText(shirt, 0, 0.05 * k);
 
     if (label) {
       ctx.font = `500 ${1 * k}px Inter, system-ui, -apple-system, sans-serif`;

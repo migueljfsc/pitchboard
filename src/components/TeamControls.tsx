@@ -3,9 +3,19 @@ import { ChevronDown, Eye, EyeOff, Pencil, UserPlus } from "lucide-react";
 import type { BoardDoc, Player, TeamPattern } from "@/board/types";
 import type { Direction } from "@/formations";
 import { sportOf } from "@/board/sports";
-import { MAX_LABEL, MAX_SQUAD, MAX_TEAM_NAME, keeperOf, setPlayerLabel, setPlayerNumber, shirtClash } from "@/board/players";
+import {
+  MAX_LABEL,
+  MAX_SHIRT,
+  MAX_SQUAD,
+  MAX_TEAM_NAME,
+  asShirtNumber,
+  keeperOf,
+  setPlayerLabel,
+  setPlayerShirt,
+  shirtClash,
+  shirtOf,
+} from "@/board/players";
 import { ColorPicker } from "@/components/ui/ColorPicker";
-import { Stepper } from "@/components/ui/Stepper";
 import { contrastOn } from "@/lib/color";
 import type { Change } from "@/lib/history";
 import { SquadPresets } from "@/components/SquadPresets";
@@ -187,7 +197,7 @@ export function TeamControls({
                 selected={selection.has(p.id)}
                 onSelect={() => onSelectPlayer(p.id)}
                 onRename={(label) => onDocChange(setPlayerLabel(doc, p.id, label), `label:${p.id}`)}
-                onRenumber={(n) => onDocChange(setPlayerNumber(doc, p.id, n), `number:${p.id}`)}
+                onShirt={(text) => onDocChange(setPlayerShirt(doc, p.id, text), `number:${p.id}`)}
               />
             ))}
           <button
@@ -292,7 +302,7 @@ function SquadRow({
   selected,
   onSelect,
   onRename,
-  onRenumber,
+  onShirt,
 }: {
   doc: BoardDoc;
   player: Player;
@@ -301,16 +311,15 @@ function SquadRow({
   selected: boolean;
   onSelect: () => void;
   onRename: (label: string) => void;
-  onRenumber: (number: number) => void;
+  onShirt: (text: string) => void;
 }) {
   const { t } = useI18n();
-  // null while the field shows the committed number rather than a draft: a number another
+  // null while the field shows the committed shirt rather than a draft: a number another
   // player wears is held here, in red, and never reaches the document.
   const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? String(player.number);
-  const wanted = Number(text);
-  const valid = text.trim() !== "" && Number.isInteger(wanted) && wanted >= 0 && wanted <= 99;
-  const clash = valid ? shirtClash(doc, player.id, wanted) : null;
+  const text = draft ?? shirtOf(player);
+  const wanted = asShirtNumber(text);
+  const clash = wanted !== null ? shirtClash(doc, player.id, wanted) : null;
 
   /** The next shirt along that nobody else on the team wears, or null at the end. */
   const nextFree = (direction: 1 | -1): number | null => {
@@ -323,7 +332,7 @@ function SquadRow({
     const n = nextFree(direction);
     if (n === null) return;
     setDraft(null);
-    onRenumber(n);
+    onShirt(String(n));
   };
 
   return (
@@ -336,18 +345,18 @@ function SquadRow({
       <button
         type="button"
         onClick={onSelect}
-        aria-label={t("team.squad.select", { number: player.number })}
-        title={t("team.squad.select", { number: player.number })}
+        aria-label={t("team.squad.select", { number: shirtOf(player) })}
+        title={t("team.squad.select", { number: shirtOf(player) })}
         className="flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-[9px] font-bold ring-1 ring-white/25 transition hover:ring-accent"
         style={{ background: color, color: textColor }}
       >
-        {player.number}
+        {shirtOf(player)}
       </button>
       <input
         value={player.label}
         maxLength={MAX_LABEL}
         onChange={(e) => onRename(e.target.value)}
-        placeholder={t("inspect.playerPlaceholder", { number: player.number })}
+        placeholder={t("inspect.playerPlaceholder", { number: shirtOf(player) })}
         aria-label={t("inspect.name")}
         className="min-w-0 flex-1 rounded border border-transparent bg-transparent px-1.5 py-0.5 text-xs text-ink-200 outline-none transition placeholder:text-ink-500 hover:border-ink-600 focus:border-accent focus:bg-ink-900"
       />
@@ -361,16 +370,17 @@ function SquadRow({
       >
         <input
           type="text"
-          inputMode="numeric"
           value={text}
+          maxLength={MAX_SHIRT}
           aria-label={t("inspect.number")}
           aria-invalid={clash !== null}
-          title={clash ? t("inspect.clash", { who: clash.label || `#${clash.number}`, number: wanted }) : undefined}
+          title={clash ? t("inspect.clash", { who: clash.label || `#${shirtOf(clash)}`, number: clash.number }) : undefined}
           onChange={(e) => {
-            setDraft(e.target.value);
-            const n = Number(e.target.value);
-            if (e.target.value.trim() !== "" && Number.isInteger(n) && n >= 0 && n <= 99 && !shirtClash(doc, player.id, n)) {
-              onRenumber(n);
+            const value = e.target.value;
+            setDraft(value);
+            const n = asShirtNumber(value);
+            if (n !== null ? !shirtClash(doc, player.id, n) : value.trim() !== "") {
+              onShirt(value);
             }
           }}
           onKeyDown={(e) => {
@@ -380,17 +390,9 @@ function SquadRow({
           }}
           onBlur={() => setDraft(null)}
           className={cn(
-            "w-7 bg-transparent py-0.5 text-center font-mono text-xs outline-none",
+            "w-8 bg-transparent py-0.5 text-center font-mono text-xs outline-none",
             clash ? "text-red-300" : "text-ink-300",
           )}
-        />
-        <Stepper
-          upLabel={t("field.increase", { label: t("inspect.number") })}
-          downLabel={t("field.decrease", { label: t("inspect.number") })}
-          upDisabled={nextFree(1) === null}
-          downDisabled={nextFree(-1) === null}
-          onUp={() => step(1)}
-          onDown={() => step(-1)}
         />
       </span>
     </div>
