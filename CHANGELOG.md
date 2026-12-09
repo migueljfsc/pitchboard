@@ -3,6 +3,12 @@
 Notable changes to Pitchboard. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); SemVer once releases begin.
 
+## v1.3.0 (2026-12-09)
+
+### Feat
+
+- **squad**: free shirt text on a token, up to three characters
+
 ## v1.2.0 (2026-11-24)
 
 ### Feat
