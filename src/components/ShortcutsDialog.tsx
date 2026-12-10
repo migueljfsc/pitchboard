@@ -42,6 +42,7 @@ const GROUPS: Group[] = [
     rows: [
       { keys: [`${MODIFIER}Z`], label: "shortcuts.undo" },
       { keys: [`${MODIFIER}⇧Z`], label: "shortcuts.redo" },
+      { keys: [`${MODIFIER}C`, `${MODIFIER}V`], label: "shortcuts.copyPaste" },
       { keys: ["Del"], label: "shortcuts.deleteShape" },
       { keys: ["Esc"], label: "shortcuts.escape" },
       { keys: ["V", "A", "L", "R", "O", "G", "P", "T"], label: "shortcuts.tools" },

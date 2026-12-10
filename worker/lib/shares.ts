@@ -21,8 +21,8 @@
  */
 
 import { fail, json } from "./http";
-import { SLUG_ALPHABET, SLUG_ATTEMPTS, SLUG_LENGTH } from "./limits";
-import type { Ctx } from "./boards";
+import { MAX_PLAYBOOK_BOARDS, SLUG_ALPHABET, SLUG_ATTEMPTS, SLUG_LENGTH } from "./limits";
+import { WALK_LIMIT, type Ctx } from "./boards";
 
 /**
  * Rejection sampling, not modulo. `256 % 27` is not zero, so folding a random byte with `%`
@@ -132,4 +132,83 @@ export async function readShare(env: Env, slug: string): Promise<Response> {
     .bind(slug)
     .first<{ name: string; doc: string }>();
   return board ? json({ share: { name: board.name, doc: board.doc } }) : fail("not_found", 404);
+}
+
+// ------------------------------------------------------------------ playbooks
+
+/**
+ * Publishes a folder as a playbook. The same slug rules as a board: an already-published
+ * folder keeps its slug, and the unique index decides a race. A sport's root is refused — it
+ * is the whole of a sport's library, not a set of plays someone chose to send.
+ */
+export async function publishProject(ctx: Ctx, id: string): Promise<Response> {
+  const project = await ctx.env.DB.prepare(
+    "SELECT id, sport, share_slug FROM projects WHERE id = ? AND user_id = ?",
+  )
+    .bind(id, ctx.user.id)
+    .first<{ id: string; sport: string | null; share_slug: string | null }>();
+  if (!project) return fail("not_found", 404);
+  if (project.sport !== null) return fail("root_not_publishable", 400);
+  if (project.share_slug) return json({ slug: project.share_slug });
+
+  for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
+    const slug = newSlug();
+    try {
+      await ctx.env.DB.prepare("UPDATE projects SET share_slug = ? WHERE id = ?")
+        .bind(slug, project.id)
+        .run();
+      return json({ slug });
+    } catch {
+      continue;
+    }
+  }
+  return fail("slug_unavailable", 503);
+}
+
+/** Withdraws a playbook's link. Publishing again mints a NEW slug. */
+export async function unpublishProject(ctx: Ctx, id: string): Promise<Response> {
+  const result = await ctx.env.DB.prepare(
+    "UPDATE projects SET share_slug = NULL WHERE id = ? AND user_id = ?",
+  )
+    .bind(id, ctx.user.id)
+    .run();
+  if (result.meta.changes === 0) return fail("not_found", 404);
+  return json({ ok: true });
+}
+
+/**
+ * A published folder's boards, read without a session: the folder's name and, for each board
+ * in it or any folder under it, the board's name, the name of the folder it is filed in, and
+ * its document. Nothing names the owner, and no id leaves. Folders nearest the top come first,
+ * boards by name within a folder; at most `MAX_PLAYBOOK_BOARDS`.
+ */
+export async function readPlaybook(env: Env, slug: string): Promise<Response> {
+  const project = await env.DB.prepare("SELECT id, user_id, name FROM projects WHERE share_slug = ?")
+    .bind(slug)
+    .first<{ id: string; user_id: string; name: string }>();
+  if (!project) return fail("not_found", 404);
+
+  const { results } = await env.DB.prepare(
+    `WITH RECURSIVE down(id, name, n) AS (
+       SELECT id, name, 0 FROM projects WHERE id = ?1 AND user_id = ?2
+       UNION ALL
+       SELECT p.id, p.name, down.n + 1
+         FROM projects p JOIN down ON p.parent_id = down.id
+        WHERE p.user_id = ?2 AND down.n < ?3
+     )
+     SELECT b.name AS name, down.name AS folder, down.n AS depth, b.doc AS doc
+       FROM boards b JOIN down ON b.project_id = down.id
+      WHERE b.user_id = ?2
+      ORDER BY down.n, down.name COLLATE NOCASE, b.name COLLATE NOCASE
+      LIMIT ?4`,
+  )
+    .bind(project.id, project.user_id, WALK_LIMIT, MAX_PLAYBOOK_BOARDS)
+    .all<{ name: string; folder: string; depth: number; doc: string }>();
+
+  return json({
+    playbook: {
+      name: project.name,
+      boards: results.map((r) => ({ name: r.name, folder: r.depth === 0 ? null : r.folder, doc: r.doc })),
+    },
+  });
 }

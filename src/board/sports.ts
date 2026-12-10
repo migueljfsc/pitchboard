@@ -72,6 +72,8 @@ export type SportSpec = {
   metresPerUnit: number;
   /** Whether a side has a goalkeeper, who can wear a kit of his own. */
   keeper: boolean;
+  /** Whether the game has an offside line the board can draw (`overlays.ts`). */
+  offside: boolean;
   /**
    * What the court is laid on. Grass takes the turf's texture; a floor and synthetic
    * turf take only its shade.
@@ -264,6 +266,7 @@ export const SPORTS: Record<Sport, SportSpec> = {
     id: "football",
     ...scaled(PITCH.length, PITCH.width),
     keeper: true,
+    offside: true,
     surface: "grass",
     goal: { kind: "net", width: PITCH.goalWidth, depth: PITCH.goalDepth, height: PITCH.goalHeight },
     ballGlyph: "⚽",
@@ -277,6 +280,7 @@ export const SPORTS: Record<Sport, SportSpec> = {
     id: "futsal",
     ...FUTSAL,
     keeper: true,
+    offside: false,
     surface: "floor",
     goal: {
       kind: "net",
@@ -295,6 +299,7 @@ export const SPORTS: Record<Sport, SportSpec> = {
     id: "basketball",
     ...BASKETBALL,
     keeper: false,
+    offside: false,
     surface: "floor",
     goal: {
       kind: "hoop",
@@ -312,6 +317,7 @@ export const SPORTS: Record<Sport, SportSpec> = {
     id: "handball",
     ...HANDBALL,
     keeper: true,
+    offside: false,
     surface: "floor",
     goal: {
       kind: "net",
@@ -330,6 +336,7 @@ export const SPORTS: Record<Sport, SportSpec> = {
     id: "hockey",
     ...HOCKEY,
     keeper: true,
+    offside: false,
     surface: "turf",
     goal: {
       kind: "net",
@@ -348,6 +355,7 @@ export const SPORTS: Record<Sport, SportSpec> = {
     id: "icehockey",
     ...ICE,
     keeper: true,
+    offside: false,
     // Ice takes the board's shade and nothing else, as a hall floor does.
     surface: "floor",
     goal: {
@@ -372,6 +380,7 @@ export const SPORTS: Record<Sport, SportSpec> = {
     id: "volleyball",
     ...VOLLEYBALL,
     keeper: false,
+    offside: false,
     surface: "floor",
     goal: { kind: "none" },
     centreNet: { top: vb(V.netTop), mesh: vb(V.netMesh), postsOut: vb(V.postsOut), antenna: vb(V.antenna) },

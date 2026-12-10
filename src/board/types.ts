@@ -101,6 +101,11 @@ export type Scene = {
    * asked for. Absent is no note; an emptied one is removed rather than kept as "".
    */
   note?: string;
+  /**
+   * Each side's offside line shows while this scene is being moved into and held (D129).
+   * A scene added after this one starts with the same. Absent is off.
+   */
+  offside?: true;
   /** Travel time INTO this scene. Meaningless on scene 0 — nothing to travel from. */
   transitionMs: number;
   /** Still time at this scene. */
@@ -462,6 +467,18 @@ export type BoardDoc = {
   origin?: Origin;
   /** Absent means the default green, mown in stripes. */
   grass?: Grass;
+  /** Lines read off the players each frame (`overlays.ts`). Absent draws neither. */
+  overlays?: Overlays;
+};
+
+/** How the offside line is drawn wherever a scene shows it (`Scene.offside`). */
+export type Overlays = {
+  /** A palette colour. Absent is chalk white. */
+  offsideColor?: string;
+  /** Absent is dashed. */
+  offsideSolid?: boolean;
+  /** The ground behind the line, shaded. Absent is shaded. */
+  offsideZone?: boolean;
 };
 
 /** Which part of the pitch is on screen. */

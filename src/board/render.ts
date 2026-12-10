@@ -32,6 +32,7 @@ import { BALL_ID } from "./types";
 import { TEXT_FONT_FAMILY, textAdvance } from "./glyphs";
 import { lightsAnything } from "./highlights";
 import { keeperOf, shirtOf } from "./players";
+import { offsideLines, offsideStyle } from "./overlays";
 import {
   BALL_RADIUS,
   PITCH_PADDING,
@@ -193,6 +194,7 @@ export function drawBoard(
     glowOf(ann.id);
     drawZone(ctx, ann);
   }
+  drawOverlays(ctx, doc, frame);
 
   // Links sit under the tokens so a connector never covers a shirt number.
   for (const shape of litLinkShapes(doc, frame)) drawGlow(ctx, shape);
@@ -494,6 +496,7 @@ function drawTilted(
     glowOf(ann.id);
     drawZone(gctx, ann);
   }
+  drawOverlays(gctx, doc, frame);
   for (const shape of litLinkShapes(doc, frame)) drawGlow(gctx, shape);
   drawLinks(gctx, doc, frame, true, t);
   drawTrail(gctx, doc, view, true);
@@ -1894,6 +1897,42 @@ function drawLinks(ctx: Ctx, doc: BoardDoc, frame: Frame, rotated: boolean, t: n
     ctx.restore();
 
     if (link.showDistances) drawDistances(ctx, g, rotated);
+  }
+}
+
+/** Lines dash this long, and this far apart, in units. */
+/** Thinner than a link, with longer dashes, so the two are told apart at a glance. */
+const OFFSIDE_WIDTH = 0.22;
+const OFFSIDE_UNDER = 0.16;
+const OFFSIDE_DASH = [1.6, 0.9];
+const OFFSIDE_ZONE_ALPHA = 0.12;
+
+/** Each side's offside line (`overlays.ts`), on the ground, under the links. */
+function drawOverlays(ctx: Ctx, doc: BoardDoc, frame: Frame): void {
+  // Goal line to goal line across the whole court, and the ground the defenders keep shaded:
+  // nothing a coach draws spans the court, so it does not read as a link.
+  const court = sportOf(doc).court ?? { x: 0, y: 0, length: doc.pitch.length, width: doc.pitch.width };
+  // Switched with the scene being moved into, at the start of the move, as a highlight is.
+  for (const line of offsideLines(doc, frame.resolved.to, frame.positions, frame.ball)) {
+    const style = offsideStyle(doc);
+    ctx.save();
+    if (style.zone) {
+      const goal = line.team === 0 ? court.x : court.x + court.length;
+      ctx.fillStyle = withAlpha(style.color, OFFSIDE_ZONE_ALPHA);
+      ctx.fillRect(Math.min(goal, line.x), court.y, Math.abs(line.x - goal), court.width);
+    }
+    ctx.beginPath();
+    ctx.moveTo(line.x, court.y);
+    ctx.lineTo(line.x, court.y + court.width);
+    ctx.lineCap = style.dashed ? "butt" : "round";
+    if (style.dashed) ctx.setLineDash(OFFSIDE_DASH);
+    ctx.strokeStyle = "rgba(0,0,0,0.4)";
+    ctx.lineWidth = OFFSIDE_WIDTH + OFFSIDE_UNDER;
+    ctx.stroke();
+    ctx.strokeStyle = style.color;
+    ctx.lineWidth = OFFSIDE_WIDTH;
+    ctx.stroke();
+    ctx.restore();
   }
 }
 

@@ -798,6 +798,51 @@ account's page in `/admin`, through the same function.
 only restore the whole database in place. The daily sweep (D120) empties older rows; `eraseAccount`
 empties a user's rows after the deletes that fill it (D110). Folders are not kept, only their boards.
 
+## D129 — An offside line, a playbook link, paper, a voice, a pen, a clipboard
+**The offside line is switched per scene** (`Scene.offside`) **and styled per board**
+(`BoardDoc.overlays`), both in the document so an export shows what the editor shows. A scene added
+after one that shows it starts showing it; like a highlight it switches at the start of the move into
+the scene (`Resolved.to`), not mid-run. It stands at the second-last defender's x, or the ball's, or halfway,
+whichever is the furthest defending; only a sport whose spec says `offside` offers it. It is
+switched in the scene panel beside the hold, as the scene's other settings are, with a small popover
+for the board's line, shading and colour (`OffsideControl`, built from `ui/LineControls` and
+`ui/Swatches`). It spans the court from touchline to touchline, thinner than a link, chalk white and
+dashed with the ground behind it shaded unless the board says otherwise (`offsideStyle`): drawn in
+kit colour at a link's width it was read as a link. A team block —
+the outfield's convex hull labelled with depth and width — was built and removed: it read as one
+more link.
+
+**A folder is published as a playbook** (`projects.share_slug`, migration 0013): the same live,
+revocable slug as a board's (D7), read at `GET /api/playbooks/<slug>` and opened at
+`/playbook/<slug>`. It lists every board in the folder's subtree, folders nearest the top first, at
+most `MAX_PLAYBOOK_BOARDS`, with no id and no owner. A sport's root is refused: it is a library, not
+a set of plays.
+
+**Print goes through the browser's print dialog**, which also saves a PDF: every scene at rest with
+its name and note, a board to a page (`export/print.ts`). A PDF library was rejected: the browser
+already has one, and the page is plain DOM shown only in `@media print`.
+
+**Narration is made in the export dialog and kept in this browser only.** The clip plays once while
+the microphone records, or an audio file is attached; it is decoded, mixed to mono and muxed as AAC
+or Opus by mediabunny beside the video, cut at the last frame. The compressed take is kept in
+IndexedDB per board (`share/narrationStore.ts`) with the `timingSignature` it was made for, and a
+take whose timing has since changed is flagged, not dropped. Saving it to the account was rejected
+for now: any edit to timing desyncs it, and it would need storage, an upload route, size caps and a
+place on `deleteAccount`'s list. The `permissions-policy` allows `microphone=(self)` for it.
+
+**The presenter's pen is screen ink**, an SVG over the board while presenting (`PresentInk`), in a
+colour, line and weight set in a popover over the present bar and kept per browser
+(`share/penPrefs.ts`), each stroke keeping its own. It
+draws while the board plays, each stroke fading a moment after it is finished; paused, the ink stays
+until Delete, a scene change or a resize. It never reaches the document or an export.
+
+**Copy and paste move positions and drawings between scenes and boards** through the DOM `copy`
+and `paste` events (no clipboard permission), as a `pitchboard/clip` JSON validated on the way in
+(`clipboard.ts`). Players are named by side and shirt, so a paste moves the receiving board's own
+players and reports the ones it lacks; drawings get fresh ids. A clip from another sport is refused.
+
+**A 9:16 export stands the board up** — a landscape pitch letterboxed in a phone frame is a strip.
+
 ---
 
 ## Merged and retired

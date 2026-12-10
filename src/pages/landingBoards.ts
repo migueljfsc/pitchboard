@@ -12,7 +12,7 @@
 
 import type { BoardDoc, PathCurve, Scene, Vec2 } from "@/board/types";
 import { pruneBallFlags } from "@/board/scenes";
-import { createBoardDoc, sidesFor } from "@/formations";
+import { createBoardDoc, sidesFor, type TeamSpec } from "@/formations";
 
 type Step = {
   moves: Record<string, [number, number]>;
@@ -70,8 +70,11 @@ const STEPS: Step[] = [
   { moves: { "away-1": [101, 31] }, ball: { x: 104.6, y: 30 }, shot: true },
 ];
 
-export function heroBoard(labels: { board: string; scene: (n: number) => string }): BoardDoc {
-  const base = createBoardDoc(...sidesFor("football"), undefined, { board: labels.board, scene: labels.scene(1) });
+export function heroBoard(
+  labels: { board: string; scene: (n: number) => string },
+  sides: readonly [TeamSpec, TeamSpec] = sidesFor("football"),
+): BoardDoc {
+  const base = createBoardDoc(...sides, undefined, { board: labels.board, scene: labels.scene(1) });
   let positions = { ...base.scenes[0].positions };
 
   const scenes: Scene[] = STEPS.map((step, i) => {

@@ -102,6 +102,13 @@ describe("export shapes", () => {
     expect(odd.height % 2).toBe(0);
   });
 
+  it("is 9:16 when asked, standing up whatever the board", () => {
+    expect(exportSize(1920, doc, undefined, "tall")).toEqual({ width: 1080, height: 1920 });
+    const odd = exportSize(1000, doc, { half: "full", rotated: true }, "tall");
+    expect(odd.width % 2).toBe(0);
+    expect(odd.height % 2).toBe(0);
+  });
+
   it("letterboxes the board inside a shape that is not its own", () => {
     // A vertical board in a wide frame fits the height and leaves surround beside it.
     const size = exportSize(1920, doc, { half: "full", rotated: true }, "wide");

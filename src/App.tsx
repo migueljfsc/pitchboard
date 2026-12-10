@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { BoardDoc } from "@/board/types";
 import { decodeBoard, readHash, readView, withoutHash, type DecodeOutcome } from "@/share/urlcodec";
 import { fetchShare } from "@/share/api";
 import { parseStoredDoc } from "@/share/cloud";
-import { APP_PATH, HOME_PATH, isAdminPath, isLandingPath, readShareSlug } from "@/share/routes";
+import { APP_PATH, HOME_PATH, isAdminPath, isLandingPath, readPlaybookSlug, readShareSlug } from "@/share/routes";
 import { BAR_PRIMARY } from "@/components/ui/bar";
 import { useI18n } from "@/i18n/context";
 import { LiveLinkMark, LogoMark } from "@/components/Logo";
@@ -20,6 +20,7 @@ const Admin = lazy(() => import("@/pages/Admin").then((m) => ({ default: m.Admin
 const Editor = lazy(() => import("@/pages/Editor").then((m) => ({ default: m.Editor })));
 const Viewer = lazy(() => import("@/pages/Viewer").then((m) => ({ default: m.Viewer })));
 const Landing = lazy(() => import("@/pages/Landing").then((m) => ({ default: m.Landing })));
+const Playbook = lazy(() => import("@/pages/Playbook").then((m) => ({ default: m.Playbook })));
 
 /**
  * Chooses what the address is asking for.
@@ -48,6 +49,9 @@ function Pages() {
   const { t, tm } = useI18n();
   const [hash, setHash] = useState(() => window.location.hash);
   const [slug, setSlug] = useState<string | null>(() => readShareSlug());
+  const [playbook, setPlaybook] = useState<string | null>(() => readPlaybookSlug());
+  const [playbookMissing, setPlaybookMissing] = useState(false);
+  const onPlaybookMissing = useCallback(() => setPlaybookMissing(true), []);
   /** The published board, or "missing" once the server has said so. */
   const [shared, setShared] = useState<BoardDoc | "missing" | null>(null);
   const [forked, setForked] = useState<BoardDoc | null>(null);
@@ -99,6 +103,8 @@ function Pages() {
     window.history.replaceState(null, "", APP_PATH);
     setSlug(null);
     setShared(null);
+    setPlaybook(null);
+    setPlaybookMissing(false);
   };
 
   /** Drop the payload from the address, and from this component's view of it. */
@@ -120,9 +126,22 @@ function Pages() {
     );
   }
 
+  if (playbook && !playbookMissing) {
+    return (
+      <Playbook
+        slug={playbook}
+        onMissing={onPlaybookMissing}
+        onFork={(doc) => {
+          setForked(doc);
+          clearPath();
+        }}
+      />
+    );
+  }
+
   if (slug && !shared) return <Splash>{t("share.opening")}</Splash>;
 
-  if (shared === "missing") {
+  if (shared === "missing" || playbookMissing) {
     return (
       <Splash tone="bad">
         {t("share.missing")}

@@ -55,7 +55,15 @@ import { countUsage } from "./lib/usage";
 import { createFormation, deleteFormation, listFormations, saveFormation } from "./lib/formations";
 import { sweep } from "./lib/cleanup";
 import { fail, json, secured } from "./lib/http";
-import { publishBoard, readShare, sharePage, unpublishBoard } from "./lib/shares";
+import {
+  publishBoard,
+  publishProject,
+  readPlaybook,
+  readShare,
+  sharePage,
+  unpublishBoard,
+  unpublishProject,
+} from "./lib/shares";
 import { SLUG_LENGTH } from "./lib/limits";
 import {
   clearedSessionCookie,
@@ -244,18 +252,23 @@ const ID = "([A-Za-z0-9_-]{22})";
 const SLUG = `([2-9bcdfghjkmnpqrstvwxz]{${SLUG_LENGTH}})`;
 
 /**
- * The unauthenticated surface, checked before anything that needs a session. Exactly one
- * route: reading a published board. Everything else answers 401 to a stranger.
+ * The unauthenticated surface, checked before anything that needs a session. Two reads:
+ * a published board, and a published folder's boards. Everything else answers 401 to a
+ * stranger.
  */
 const SHARE_ROUTE = new RegExp(`^/api/shares/${SLUG}$`);
+const PLAYBOOK_ROUTE = new RegExp(`^/api/playbooks/${SLUG}$`);
 
 /** The page a published board is opened at. Mirrors `SHARE_PATH` in `src/share/routes.ts`. */
 const SHARE_PAGE = new RegExp(`^/share/${SLUG}$`);
 
 async function publicRoute(env: Env, request: Request, url: URL): Promise<Response | null> {
-  const match = SHARE_ROUTE.exec(url.pathname);
-  if (!match || request.method !== "GET") return null;
-  return readShare(env, match[1]);
+  if (request.method !== "GET") return null;
+  const share = SHARE_ROUTE.exec(url.pathname);
+  if (share) return readShare(env, share[1]);
+  const playbook = PLAYBOOK_ROUTE.exec(url.pathname);
+  if (playbook) return readPlaybook(env, playbook[1]);
+  return null;
 }
 
 /**
@@ -304,6 +317,8 @@ const ROUTES: Array<{ method: string; pattern: RegExp; handle: (ctx: Ctx, ...p: 
   { method: "DELETE", pattern: new RegExp(`^/api/trash$`), handle: purgeDeletedBoards },
   { method: "POST", pattern: new RegExp(`^/api/boards/${ID}/publish$`), handle: publishBoard },
   { method: "DELETE", pattern: new RegExp(`^/api/boards/${ID}/publish$`), handle: unpublishBoard },
+  { method: "POST", pattern: new RegExp(`^/api/projects/${ID}/publish$`), handle: publishProject },
+  { method: "DELETE", pattern: new RegExp(`^/api/projects/${ID}/publish$`), handle: unpublishProject },
   { method: "GET", pattern: new RegExp(`^/api/presets$`), handle: listPresets },
   { method: "POST", pattern: new RegExp(`^/api/presets$`), handle: createPreset },
   { method: "PUT", pattern: new RegExp(`^/api/presets/${ID}$`), handle: savePreset },

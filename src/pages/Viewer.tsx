@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Download, Pencil, Presentation, Repeat, X } from "lucide-react";
+import { Download, Pencil, Presentation, Printer, Repeat, X } from "lucide-react";
 import type { BoardDoc, PitchView } from "@/board/types";
 import { DEFAULT_PITCH_VIEW } from "@/board/types";
 import { BoardCanvas } from "@/components/BoardCanvas";
@@ -21,6 +21,10 @@ import { BAR_BUTTON, BAR_DIVIDER, BAR_PRIMARY } from "@/components/ui/bar";
 import { PlayButton } from "@/components/ui/PlayButton";
 import { HOME_PATH } from "@/share/routes";
 import { spring } from "@/lib/motion";
+import { PresentInk } from "@/components/PresentInk";
+import { PenTools } from "@/components/PenTools";
+import { usePenStyle } from "@/lib/usePenStyle";
+import { printBoards, printSubtitle } from "@/export/print";
 
 type Props = {
   doc: BoardDoc;
@@ -29,6 +33,12 @@ type Props = {
   initialView?: PitchView;
   /** Take a local copy and open it in the editor. */
   onFork: () => void;
+  /** Beside the board: a playbook's list of boards. */
+  aside?: ReactNode;
+  /** Above the board's name: the playbook it is read in. */
+  context?: string;
+  /** What Print prints. This board alone when not given. */
+  onPrint?: (view: PitchView) => void;
 };
 
 /**
@@ -43,7 +53,7 @@ type Props = {
  * Forking is the only way out, and it is a local copy: the link still holds the
  * original, so there is nothing to overwrite and no permission to grant.
  */
-export function Viewer({ doc, initialView, onFork }: Props) {
+export function Viewer({ doc, initialView, onFork, aside, context, onPrint }: Props) {
   const { t, tn } = useI18n();
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -54,6 +64,15 @@ export function Viewer({ doc, initialView, onFork }: Props) {
   // screen — a coach showing the move to a room.
   const [present, setPresent] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  // The presenter's pen, off whenever presenting starts or ends.
+  const [ink, setInk] = useState(false);
+  const [inkWipes, setInkWipes] = useState(0);
+  const [penStyle, setPenStyle] = usePenStyle();
+  const [inkFor, setInkFor] = useState(present);
+  if (inkFor !== present) {
+    setInkFor(present);
+    setInk(false);
+  }
   // What a recipient can take away without forking: the same exports the editor makes.
   const exportJob = useExportJob();
 
@@ -126,6 +145,10 @@ export function Viewer({ doc, initialView, onFork }: Props) {
         goToScene(sceneIndex + (e.key === "ArrowRight" ? 1 : -1));
       } else if (e.key === "Escape" && present) {
         setPresent(false);
+      } else if ((e.key === "p" || e.key === "P") && present) {
+        setInk((on) => !on);
+      } else if ((e.key === "Backspace" || e.key === "Delete") && present) {
+        setInkWipes((n) => n + 1);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -142,6 +165,7 @@ export function Viewer({ doc, initialView, onFork }: Props) {
         </a>
         <span className={BAR_DIVIDER} />
         <div className="min-w-0">
+          {context && <p className="truncate text-[11px] text-ink-400">{context}</p>}
           <h1 className="truncate text-sm font-semibold text-white">{doc.name}</h1>
           <p className="truncate text-[11px] text-ink-400">
             {t("viewer.shared")} · {doc.teams[0].name} v {doc.teams[1].name} ·{" "}
@@ -170,6 +194,15 @@ export function Viewer({ doc, initialView, onFork }: Props) {
             <Download size={13} />
             {t("viewer.download")}
           </button>
+          <button
+            type="button"
+            onClick={() => (onPrint ? onPrint(pitchView) : void printBoards([{ doc, subtitle: printSubtitle(t, doc) }], pitchView))}
+            title={t(onPrint ? "viewer.printAll.title" : "file.print.title")}
+            className={BAR_BUTTON}
+          >
+            <Printer size={13} />
+            {t("viewer.print")}
+          </button>
           {/* The one thing a recipient is invited to do: take the board and make it theirs. */}
           <button type="button" onClick={onFork} className={BAR_PRIMARY}>
             <Pencil size={13} />
@@ -183,18 +216,22 @@ export function Viewer({ doc, initialView, onFork }: Props) {
       </header>
       )}
 
-      <div className="min-h-0 flex-1">
-        <BoardCanvas
-          doc={doc}
-          t={time}
-          sceneIndex={sceneIndex}
-          pitchView={pitchView}
-          interactive={false}
-          sceneCamera
-          selection={EMPTY}
-          onSelectionChange={noop}
-          onDocChange={noop}
-        />
+      <div className="flex min-h-0 flex-1">
+        {aside && !present && aside}
+        <div className="relative min-h-0 min-w-0 flex-1">
+          <BoardCanvas
+            doc={doc}
+            t={time}
+            sceneIndex={sceneIndex}
+            pitchView={pitchView}
+            interactive={false}
+            sceneCamera
+            selection={EMPTY}
+            onSelectionChange={noop}
+            onDocChange={noop}
+          />
+          {present && <PresentInk on={ink} style={penStyle} playing={playing} scene={sceneIndex} wipes={inkWipes} />}
+        </div>
       </div>
 
       <SceneNoteStrip doc={doc} index={sceneIndex} />
@@ -241,6 +278,15 @@ export function Viewer({ doc, initialView, onFork }: Props) {
           {time.toFixed(1)}s / {total.toFixed(1)}s
         </span>
 
+        {present && (
+          <PenTools
+            ink={ink}
+            onInkChange={setInk}
+            onWipe={() => setInkWipes((n) => n + 1)}
+            style={penStyle}
+            onStyleChange={setPenStyle}
+          />
+        )}
         {present && (
           <button
             type="button"

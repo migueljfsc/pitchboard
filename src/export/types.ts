@@ -8,6 +8,7 @@
 
 import type { BoardDoc, PitchView } from "@/board/types";
 import type { ExportLook, Size } from "./frame";
+import type { Narration } from "./narration";
 
 /** Containers mediabunny writes for us. */
 export type VideoFormat = "mp4" | "webm";
@@ -28,6 +29,8 @@ export type ExportRequest = {
   bitrate: number;
   /** Caption; a clip has no transparent background. */
   look?: ExportLook;
+  /** Video only: a voice from the clip's first frame, cut at its last. */
+  narration?: Narration;
 };
 
 export type ExportResult = {

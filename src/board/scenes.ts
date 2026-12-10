@@ -127,6 +127,8 @@ export function addSceneAfter(doc: BoardDoc, index: number, name?: string): Boar
     // Carry the pace forward: a scene added while working at 20 m/s should
     // travel at 20 m/s, not snap back to the board's default.
     ...(base.speed !== undefined ? { speed: base.speed } : {}),
+    // And the offside line: a passage drawn with it keeps it until it is switched off.
+    ...(base.offside ? { offside: true as const } : {}),
   };
 
   const scenes = doc.scenes.slice();
@@ -732,4 +734,17 @@ export function ballCurve(doc: BoardDoc, r: Resolved): Bezier | null {
 
   const curve = r.to.ballPath ?? straightCurve(p0, p1);
   return { p0, c1: curve.c1, c2: curve.c2, p1 };
+}
+
+/** Shows or hides the offside line on the scenes at `indices`, and no others. */
+export function setSceneOffside(doc: BoardDoc, indices: readonly number[], on: boolean): BoardDoc {
+  const chosen = new Set(indices);
+  const scenes = doc.scenes.map((scene, i) => {
+    if (!chosen.has(i) || !!scene.offside === on) return scene;
+    if (on) return { ...scene, offside: true as const };
+    const next = { ...scene };
+    delete next.offside;
+    return next;
+  });
+  return scenes.every((scene, i) => scene === doc.scenes[i]) ? doc : { ...doc, scenes };
 }

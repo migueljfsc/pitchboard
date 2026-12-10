@@ -18,6 +18,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BookOpen,
   ChevronDown,
   ChevronRight,
   Copy,
@@ -37,6 +38,7 @@ import { SportIcon } from "@/components/SportMenu";
 import type { Sport } from "@/board/types";
 import { AnimatePresence } from "motion/react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { PlaybookDialog } from "@/components/PlaybookDialog";
 import { Modal } from "@/components/ui/Modal";
 import { Clipped } from "@/components/ui/Clipped";
 import { BAR_BUTTON } from "@/components/ui/bar";
@@ -166,6 +168,8 @@ function Library({
   const [newName, setNewName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
+  /** The folder whose playbook link is being shown. */
+  const [sharing, setSharing] = useState<string | null>(null);
   /** Which row a drag is currently over. */
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
   /** Folders whose children are on show. Everything starts folded. */
@@ -740,6 +744,17 @@ function Library({
                     </button>
                     {project.sport === null && (
                       <IconButton
+                        icon={BookOpen}
+                        label={t(project.share_slug ? "playbook.share.published" : "playbook.share.open")}
+                        className={cn(
+                          "transition group-hover:opacity-100",
+                          project.share_slug ? "text-accent opacity-100" : "opacity-0",
+                        )}
+                        onClick={() => setSharing(project.id)}
+                      />
+                    )}
+                    {project.sport === null && (
+                      <IconButton
                         icon={Trash2}
                         danger
                         label={t("boards.delete")}
@@ -1020,6 +1035,16 @@ function Library({
           )}
           onConfirm={() => void confirm()}
           onCancel={() => setPending(null)}
+        />
+      )}
+      {sharing && projects?.some((p) => p.id === sharing) && (
+        <PlaybookDialog
+          key={sharing}
+          project={projects.find((p) => p.id === sharing)!}
+          onClose={() => setSharing(null)}
+          onChange={(slug) =>
+            setProjects((list) => list?.map((p) => (p.id === sharing ? { ...p, share_slug: slug } : p)) ?? null)
+          }
         />
       )}
       </AnimatePresence>

@@ -216,6 +216,8 @@ Each is one line of what breaks; the reasoning is in the cited decision.
   captures a scene the first stopped at.
 - **A drag emits a document per `pointermove`** — history needs the merge key.
 - **Anything that deletes or replaces work goes through `notify`**, or the Undo is silently lost.
+- **The presenter's pen is not a drawing** (D129) — screen pixels in `PresentInk`, never in the
+  document; an annotation tool must not grow a "present" flag.
 - **Presenting edits nothing.** The key handler's `present` branch returns before any editing
   key; a new shortcut that edits goes below it (D116).
 - **The squad list's order is the formations' slot order** (D125) — never sort or reorder its
@@ -243,6 +245,8 @@ Each is one line of what breaks; the reasoning is in the cited decision.
 
 ### Highlights and the spotlight (D100)
 - **A highlight does NOT carry forward; a position does.** `setHighlight` touches one scene.
+- **The offside line is per scene and is inherited only when a scene is added** (`addSceneAfter`),
+  never pushed forward by a toggle; it reads `Resolved.to`, as a highlight does.
 - **A highlight and its darkness switch together at the START of the move** — both read
   `Resolved.to`.
 - **A key can outlive what it names.** Deletes prune through `withAnnotations`/`withLinks`; the
@@ -266,6 +270,8 @@ Each is one line of what breaks; the reasoning is in the cited decision.
 
 ### Storage, sharing and language (D7, D31, D38)
 - **Anything read from `localStorage` is untrusted** — validate and discard, never repair.
+- **A narration lives in IndexedDB, never on the server** (D129): `narrationStore.ts` never throws,
+  validates what it reads, and keys a take by board; its `timingSignature` says when it drifted.
 - **A hash change does not reload the page**; listen for `hashchange`, and `replaceState` fires no
   event at all.
 - **The share link's framing rides beside the payload** in `v=`, never inside `BoardDoc`.
@@ -318,6 +324,8 @@ Each is one line of what breaks; the reasoning is in the cited decision.
 - **A deleted board goes to `deleted_boards` by trigger** (D127) — never copy it there by hand, and
   never delete from `boards` where the board must not be restorable without also clearing the trash.
   `eraseAccount` clears a user's trash LAST, after the deletes the trigger copies.
+- **A playbook link reads a subtree without a session** (D129): its CTE carries `n < WALK_LIMIT`
+  like every walk, its answer names no owner or id, and it is capped at `MAX_PLAYBOOK_BOARDS`.
 - **`POST /api/usage` is the one unauthenticated write**: the event list, `USAGE_LIMIT` and the
   per-row cap are what keep it from spending the free tier. Keep all three.
 - **Deleting a project deletes its subtree**; the confirmation counts it.

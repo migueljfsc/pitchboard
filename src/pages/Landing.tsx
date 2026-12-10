@@ -6,6 +6,7 @@ import { createBoardDoc, sidesFor } from "@/formations";
 import { SPORT_TEMPLATES, buildTemplate, type TemplateId } from "@/formations/templates";
 import { LiveBoard } from "@/components/LiveBoard";
 import { heroBoard } from "@/pages/landingBoards";
+import { lineNamer } from "@/lib/lineNames";
 import { LocaleSwitch } from "@/components/LocaleSwitch";
 import { ChalkDefs, LiveLinkMark, Wordmark } from "@/components/Logo";
 import { SportIcon } from "@/components/SportMenu";
@@ -105,26 +106,41 @@ export function Landing() {
 function useBoards() {
   const { t } = useI18n();
   return useMemo(() => {
+    const line = lineNamer(t);
     const labels = (id: TemplateId) => ({
       board: t(`template.${id}`),
       scene: (n: number) => t("doc.scene", { n }),
+      line,
     });
+    /** The sides as the editor names a new board's, in the reader's language. */
+    const sides = (sport: Sport) => {
+      const [home, away] = sidesFor(sport);
+      return [
+        { ...home, name: t("doc.home") },
+        { ...away, name: t("doc.away") },
+      ] as const;
+    };
+    const template = (id: TemplateId, sport: Sport) => buildTemplate(id, labels(id), ...sides(sport));
     // Templates drop the formation's links, since a shape pulled apart by a move is noise on
     // a board meant for editing. On a page meant to show links off, one side keeps them.
     const withLinksOf = (doc: BoardDoc, side: 0 | 1): BoardDoc => {
-      const seeded = createBoardDoc(...sidesFor(doc.sport));
+      const sport = doc.sport ?? "football";
+      const seeded = createBoardDoc(...sides(sport), undefined, { line }, sport);
       const players = new Set(doc.teams[side].players.map((p) => p.id));
       const links = seeded.links.filter((l) => l.members.every((m) => players.has(m)));
       return { ...doc, links };
     };
     return {
-      hero: heroBoard({ board: t("landing.hero.boardName"), scene: (n) => t("doc.scene", { n }) }),
-      press: withLinksOf(buildTemplate("press", labels("press")), 0),
-      tilt: buildTemplate("buildUp", labels("buildUp")),
+      hero: heroBoard(
+        { board: t("landing.hero.boardName"), scene: (n) => t("doc.scene", { n }) },
+        sides("football"),
+      ),
+      press: withLinksOf(template("press", "football"), 0),
+      tilt: template("buildUp", "football"),
       sports: Object.fromEntries(
         SPORT_IDS.map((sport) => {
           const id: TemplateId = SPORT_TEMPLATES[sport][0];
-          return [sport, buildTemplate(id, labels(id))];
+          return [sport, template(id, sport)];
         }),
       ) as Record<Sport, BoardDoc>,
     };

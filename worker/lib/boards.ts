@@ -102,7 +102,7 @@ async function count(env: Env, sql: string, ...binds: unknown[]): Promise<number
 // guard prevents it" is exactly the reasoning that makes the first corrupt row fatal.
 
 /** Nothing legitimate climbs further than one row per project the account can hold. */
-const WALK_LIMIT = MAX_PROJECTS_PER_USER;
+export const WALK_LIMIT = MAX_PROJECTS_PER_USER;
 
 /** How many ancestors a project has. A folder at the root is 0. */
 async function depthOf(env: Env, userId: string, id: string): Promise<number> {
@@ -217,7 +217,7 @@ async function ensureRoots(env: Env, userId: string, now: number): Promise<void>
 export async function listProjects({ env, user, now }: Ctx): Promise<Response> {
   await ensureRoots(env, user.id, now);
   const { results } = await env.DB.prepare(
-    `SELECT p.id, p.name, p.parent_id, p.sport, p.created_at, p.updated_at,
+    `SELECT p.id, p.name, p.parent_id, p.sport, p.share_slug, p.created_at, p.updated_at,
             (SELECT count(*) FROM boards b WHERE b.project_id = p.id) AS boards
        FROM projects p
       WHERE p.user_id = ?

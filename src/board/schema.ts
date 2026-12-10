@@ -85,6 +85,7 @@ const scene = z.object({
   id: z.string().min(1),
   name: z.string().max(MAX_SCENE_NAME),
   note: z.string().max(MAX_NOTE_CHARS).optional(),
+  offside: z.literal(true).optional(),
   transitionMs: z.number().int().min(0).max(60_000),
   holdMs: z.number().int().min(0).max(60_000),
   positions: z.record(z.string(), vec2),
@@ -149,7 +150,7 @@ const dash = z.enum(["solid", "dashed", "wavy"]);
 const curve = pathCurve.nullable().optional();
 const via = z.array(vec2).max(MAX_VIA).optional();
 
-const annotation = z.discriminatedUnion("kind", [
+export const annotationSchema = z.discriminatedUnion("kind", [
   z.object({ ...annotationBase, kind: z.literal("arrow"), a: vec2, b: vec2, curve, dash, via }),
   z.object({ ...annotationBase, kind: z.literal("line"), a: vec2, b: vec2, curve, dash, via }),
   z.object({
@@ -215,11 +216,18 @@ const boardDocShape = z.object({
   teams: z.tuple([team, team]),
   scenes: z.array(scene).min(1).max(MAX_SCENES),
   links: z.array(link).max(MAX_LINKS),
-  annotations: z.array(annotation).max(MAX_ANNOTATIONS).optional(),
+  annotations: z.array(annotationSchema).max(MAX_ANNOTATIONS).optional(),
   grass: z
     .object({
       shade: z.number().min(-1).max(1).optional(),
       texture: z.enum(["stripes", "natural"]).optional(),
+    })
+    .optional(),
+  overlays: z
+    .object({
+      offsideColor: z.string().min(1).max(32).optional(),
+      offsideSolid: z.boolean().optional(),
+      offsideZone: z.boolean().optional(),
     })
     .optional(),
   origin: z

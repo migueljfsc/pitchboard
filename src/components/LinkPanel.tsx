@@ -35,6 +35,7 @@ import { shirtOf } from "@/board/players";
 import { sceneSpan } from "@/board/range";
 import { isHighlighted, setHighlight } from "@/board/scenes";
 import { ColorPicker } from "@/components/ui/ColorPicker";
+import { LineGlyph, Segmented } from "@/components/ui/LineControls";
 import { SceneSelect } from "@/components/ui/SceneSelect";
 import { Clipped } from "@/components/ui/Clipped";
 import type { Change } from "@/lib/history";
@@ -75,29 +76,6 @@ const STYLES: { value: LinkStyle }[] = [
 
 const LINES: LinkLine[] = ["solid", "dotted"];
 const ARROWS: LinkArrows[] = ["none", "forward", "both"];
-
-/**
- * A short sample of the line itself, so the choice needs no words: solid or
- * dotted, and where its heads are.
- */
-function LineGlyph({ line, arrows }: { line: LinkLine; arrows: LinkArrows }) {
-  return (
-    <svg width="22" height="10" viewBox="0 0 22 10" aria-hidden className="shrink-0">
-      <line
-        x1={arrows === "both" ? 5 : 2}
-        y1="5"
-        x2={arrows === "none" ? 20 : 17}
-        y2="5"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeDasharray={line === "dotted" ? "0.1 2.6" : undefined}
-      />
-      {arrows !== "none" && <path d="M16 1.5 L21 5 L16 8.5 Z" fill="currentColor" />}
-      {arrows === "both" && <path d="M6 1.5 L1 5 L6 8.5 Z" fill="currentColor" />}
-    </svg>
-  );
-}
 
 export function LinkPanel({
   doc,
@@ -919,41 +897,5 @@ function Tiny({
     >
       {children}
     </button>
-  );
-}
-
-/** Adjoining buttons, one of which is on. */
-function Segmented<T extends string>({
-  options,
-  value,
-  label,
-  glyph,
-  onPick,
-}: {
-  options: readonly T[];
-  value: T;
-  label: (v: T) => string;
-  glyph: (v: T) => React.ReactNode;
-  onPick: (v: T) => void;
-}) {
-  return (
-    <div className="flex overflow-hidden rounded border border-ink-600">
-      {options.map((v) => (
-        <button
-          key={v}
-          type="button"
-          aria-label={label(v)}
-          aria-pressed={value === v}
-          title={label(v)}
-          onClick={() => onPick(v)}
-          className={cn(
-            "flex items-center px-1 py-1 transition",
-            value === v ? "bg-accent/15 text-white ring-1 ring-inset ring-accent/70" : "text-ink-400 hover:text-ink-200",
-          )}
-        >
-          {glyph(v)}
-        </button>
-      ))}
-    </div>
   );
 }

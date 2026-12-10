@@ -255,3 +255,105 @@ body {
     }
   }
 }
+
+/*
+ * A board or a playbook on paper (`export/print.ts`): hidden on screen; in print, the only
+ * thing on the page, in ink on white, a board to a page and two scenes to a row.
+ */
+.print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  body > *:not(.print-root) {
+    display: none !important;
+  }
+
+  .print-root {
+    display: block;
+    color: #111111;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+  }
+
+  .print-heading {
+    margin: 0 0 4mm;
+    font-size: 10pt;
+    color: #555555;
+  }
+
+  .print-board + .print-board {
+    break-before: page;
+  }
+
+  .print-board header {
+    margin-bottom: 5mm;
+  }
+
+  .print-board h1 {
+    margin: 0;
+    font-size: 18pt;
+    font-weight: 700;
+  }
+
+  .print-board header p {
+    margin: 1mm 0 0;
+    font-size: 9pt;
+    color: #555555;
+  }
+
+  .print-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6mm;
+  }
+
+  .print-grid figure {
+    margin: 0;
+    break-inside: avoid;
+  }
+
+  .print-grid img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .print-grid figcaption {
+    margin-top: 2mm;
+    font-size: 9pt;
+  }
+
+  .print-grid figcaption p {
+    margin: 1mm 0 0;
+    white-space: pre-line;
+    color: #333333;
+  }
+
+  .print-number {
+    margin-right: 2mm;
+    color: #777777;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* The presenter's ink while the board plays (`PresentInk`): held long enough to be read, then gone. */
+@keyframes ink-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+.ink-fade {
+  animation: ink-fade var(--duration-slow) var(--ease-in) 2.5s forwards;
+}

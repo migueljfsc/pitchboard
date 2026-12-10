@@ -11,7 +11,7 @@
 
 /** A board's row, without the document — what a list needs and no more. */
 import type { Sport } from "@/board/types";
-import { sharePath } from "./routes";
+import { playbookPath, sharePath } from "./routes";
 import type { UsageEvent } from "./usage";
 
 export interface BoardSummary {
@@ -43,6 +43,8 @@ export interface Project {
   parent_id: string | null;
   /** Set on a sport's root only, which cannot be renamed, moved or deleted (D114). */
   sport: Sport | null;
+  /** Set while the folder is published as a playbook. */
+  share_slug?: string | null;
   created_at: number;
   updated_at: number;
   /** This folder's OWN boards. The subtree total is derived on the client. */
@@ -438,6 +440,29 @@ export async function fetchShare(slug: string): Promise<{ name: string; doc: str
 
 /** Where a slug is read back. Absolute, because the point of it is to be sent to someone. */
 export const shareUrl = (slug: string): string => `${window.location.origin}${sharePath(slug)}`;
+
+/** Publishes a folder as a playbook; a folder already published keeps its slug. */
+export async function publishProject(id: string): Promise<string> {
+  const { slug } = await call<{ slug: string }>(`/projects/${id}/publish`, { method: "POST" });
+  return slug;
+}
+
+export async function unpublishProject(id: string): Promise<void> {
+  await call(`/projects/${id}/publish`, { method: "DELETE" });
+}
+
+/** A published folder's boards, as stored: each document still to be validated. */
+export type PlaybookPayload = {
+  name: string;
+  boards: { name: string; folder: string | null; doc: string }[];
+};
+
+export async function fetchPlaybook(slug: string): Promise<PlaybookPayload> {
+  const { playbook } = await call<{ playbook: PlaybookPayload }>(`/playbooks/${slug}`);
+  return playbook;
+}
+
+export const playbookUrl = (slug: string): string => `${window.location.origin}${playbookPath(slug)}`;
 
 // --- admin (D108) -----------------------------------------------------------------------
 

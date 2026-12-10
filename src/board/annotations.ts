@@ -429,7 +429,8 @@ export function simplify(points: Vec2[], epsilon = PEN_EPSILON): Vec2[] {
 
 // --------------------------------------------------------------------- editing
 
-function freshId(doc: BoardDoc): string {
+/** An annotation id nothing on the board has yet. */
+export function freshId(doc: BoardDoc): string {
   const taken = new Set(annotationsOf(doc).map((a) => a.id));
   let n = annotationsOf(doc).length + 1;
   while (taken.has(`ann-${n}`)) n++;

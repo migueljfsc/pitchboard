@@ -12,6 +12,8 @@
 
 export const MAX_PROJECTS_PER_USER = 25;
 export const MAX_BOARDS_PER_USER = 200;
+/** The most boards a published folder shows: a playbook is read on one page. */
+export const MAX_PLAYBOOK_BOARDS = 30;
 
 /**
  * How long a deleted board can be restored (D127). Mirrors `TRASH_KEEP_DAYS` in

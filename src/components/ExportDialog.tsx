@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Film, ImageIcon, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Film, ImageIcon, Mic, Paperclip, Play, Square, X } from "lucide-react";
 import type { BoardDoc, PitchView } from "@/board/types";
 import { JsonPane } from "@/components/JsonPane";
 import { sliceScenes, totalSeconds, hasNotes } from "@/board/scenes";
@@ -8,6 +8,16 @@ import { SceneSelect } from "@/components/ui/SceneSelect";
 import type { ExportJob } from "@/lib/useExportJob";
 import { encodableFormats } from "@/export/capability";
 import { renderPng, renderSheet } from "@/export/image";
+import {
+  decodeNarration,
+  playNarration,
+  recordNarration,
+  timingSignature,
+  type Narration,
+  type Recording,
+  type Take,
+} from "@/export/narration";
+import { MAX_NARRATION_BYTES, dropTake, loadTake, saveTake } from "@/share/narrationStore";
 import {
   MAX_GIF_RESOLUTION,
   EXPORT_SHAPES,
@@ -44,6 +54,8 @@ type Props = {
   onClose: () => void;
   /** The export itself, held by the editor so it outlives this dialog. */
   exportJob: ExportJob;
+  /** Where this board's narration is kept in this browser; absent keeps it in the dialog only. */
+  narrationKey?: string;
 };
 
 const LABEL: Record<ExportFormat, string> = {
@@ -65,6 +77,7 @@ const SHAPE: Record<ExportShape, MessageKey> = {
   board: "export.shape.board",
   square: "export.shape.square",
   wide: "export.shape.wide",
+  tall: "export.shape.tall",
 };
 
 /**
@@ -92,7 +105,7 @@ const PHASE: Record<ExportPhase, MessageKey> = {
  * answer for. So it is a flag beside the encoder's format rather than a member
  * of it, and every encoder control hangs off `!json`.
  */
-export function ExportDialog({ doc, t, pitchView, onClose, exportJob }: Props) {
+export function ExportDialog({ doc, t, pitchView: onScreen, onClose, exportJob, narrationKey }: Props) {
   // `t` is already taken here — it is the frame a PNG exports — so the
   // translator keeps its full name rather than shadowing the time.
   const i18n = useI18n();
@@ -108,6 +121,11 @@ export function ExportDialog({ doc, t, pitchView, onClose, exportJob }: Props) {
   const [fps, setFps] = useState(prefs.fps);
   const [bitrate, setBitrate] = useState<number>(prefs.bitrate);
   const [shape, setShape] = useState<ExportShape>(prefs.shape);
+  // A phone's frame stands the board up; a tilted board already stands up.
+  const pitchView = useMemo(
+    () => (shape === "tall" && !onScreen.tilt ? { ...onScreen, rotated: true } : onScreen),
+    [shape, onScreen],
+  );
   // A caption is off until asked for, and seeded with the board's name when it is.
   const [captioned, setCaptioned] = useState(false);
   const [title, setTitle] = useState(doc.name);
@@ -122,6 +140,17 @@ export function ExportDialog({ doc, t, pitchView, onClose, exportJob }: Props) {
   const [toId, setToId] = useState<string | null>(null);
   // A PNG is the frame the scrubber is on, or every scene in the range on one sheet.
   const [sheet, setSheet] = useState(false);
+  // A voice over the clip, recorded here and kept only while the dialog is open.
+  const [narration, setNarration] = useState<Narration | null>(null);
+  const changeNarration = useCallback(
+    (next: Narration | null) => {
+      exportJob.forget();
+      setNarration(next);
+    },
+    [exportJob],
+  );
+  // Bumped to play the preview again from its first frame.
+  const [previewRun, setPreviewRun] = useState(0);
 
   useEffect(() => {
     saveExportPrefs({ format, json, videoEdge, gifEdge, fps, bitrate, shape, sceneCaption, noteCaption, transparent });
@@ -233,7 +262,8 @@ export function ExportDialog({ doc, t, pitchView, onClose, exportJob }: Props) {
       );
       return;
     }
-    void exportJob.startClip({ doc: clip, pitchView, format, size, fps, bitrate, look }, name);
+    const voice = format !== "gif" && narration ? narration : undefined;
+    void exportJob.startClip({ doc: clip, pitchView, format, size, fps, bitrate, look, narration: voice }, name);
   };
 
   const cancel = exportJob.cancel;
@@ -317,6 +347,7 @@ export function ExportDialog({ doc, t, pitchView, onClose, exportJob }: Props) {
             look={look}
             still={format === "png" && !sheet ? t : null}
             sheet={format === "png" && sheet ? { scenes, longEdge } : null}
+            run={previewRun}
           />
 
           {format === "png" && (
@@ -433,6 +464,19 @@ export function ExportDialog({ doc, t, pitchView, onClose, exportJob }: Props) {
                   </Choice>
                 ))}
               </div>
+            </Field>
+          )}
+
+          {(format === "mp4" || format === "webm") && (
+            <Field label={i18n.t("export.narration")}>
+              <NarrationField
+                seconds={totalSeconds(clip)}
+                signature={timingSignature(clip)}
+                storeKey={narrationKey}
+                narration={narration}
+                onChange={changeNarration}
+                onRestart={() => setPreviewRun((n) => n + 1)}
+              />
             </Field>
           )}
 
@@ -648,6 +692,258 @@ function Choice({
   );
 }
 
+const clock = (seconds: number) => {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+type Phase =
+  | { kind: "idle" }
+  | { kind: "asking" }
+  | { kind: "recording"; since: number }
+  | { kind: "decoding" }
+  | { kind: "listening" }
+  | { kind: "error"; key: MessageKey };
+
+/**
+ * A voice over the clip: recorded here while the preview plays once from the start and stops at
+ * the clip's end, or an audio file attached. Listening plays both back together. With a
+ * `storeKey` the take is kept in this browser for the board, with the timing it was made for,
+ * and a take whose timing has since changed says so.
+ */
+function NarrationField({
+  seconds,
+  signature,
+  storeKey,
+  narration,
+  onChange,
+  onRestart,
+}: {
+  seconds: number;
+  /** The clip's timing now (`timingSignature`). */
+  signature: string;
+  /** Where this board's take is kept in this browser; absent keeps it in the dialog only. */
+  storeKey?: string;
+  narration: Narration | null;
+  onChange: (narration: Narration | null) => void;
+  onRestart: () => void;
+}) {
+  const { t } = useI18n();
+  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [now, setNow] = useState(0);
+  // The timing the take in hand was made for; null where it was never stored.
+  const [madeFor, setMadeFor] = useState<string | null>(null);
+  const recording = useRef<Recording | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const playing = useRef<(() => void) | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+
+  const release = () => {
+    window.clearTimeout(timer.current);
+    recording.current?.cancel();
+    recording.current = null;
+    playing.current?.();
+    playing.current = null;
+  };
+  useEffect(() => release, []);
+
+  // A take kept for this board comes back when the field opens, unless one is already in hand.
+  const latest = useRef({ narration, onChange });
+  useEffect(() => {
+    latest.current = { narration, onChange };
+  });
+  useEffect(() => {
+    if (!storeKey) return;
+    let live = true;
+    void loadTake(storeKey).then(async (stored) => {
+      if (!stored || !live || latest.current.narration) return;
+      try {
+        const decoded = await decodeNarration(stored.audio);
+        if (!live || latest.current.narration) return;
+        setMadeFor(stored.signature);
+        latest.current.onChange(decoded);
+      } catch {
+        void dropTake(storeKey);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [storeKey]);
+
+  useEffect(() => {
+    if (phase.kind !== "recording") return;
+    const tick = window.setInterval(() => setNow(performance.now()), 250);
+    return () => window.clearInterval(tick);
+  }, [phase.kind]);
+
+  const keep = (take: Take) => {
+    onChange(take.narration);
+    setMadeFor(signature);
+    if (storeKey) void saveTake(storeKey, { audio: take.audio, signature });
+  };
+
+  const stop = async () => {
+    window.clearTimeout(timer.current);
+    const current = recording.current;
+    recording.current = null;
+    if (!current) return;
+    setPhase({ kind: "decoding" });
+    try {
+      keep(await current.stop());
+      setPhase({ kind: "idle" });
+    } catch {
+      setPhase({ kind: "error", key: "export.narration.failed" });
+    }
+  };
+
+  const record = async () => {
+    release();
+    setPhase({ kind: "asking" });
+    try {
+      const started = await recordNarration();
+      recording.current = started;
+      await started.began;
+      onRestart();
+      const since = performance.now();
+      setNow(since);
+      setPhase({ kind: "recording", since });
+      timer.current = window.setTimeout(() => void stop(), seconds * 1000);
+    } catch {
+      release();
+      setPhase({ kind: "error", key: "export.narration.denied" });
+    }
+  };
+
+  const attach = async (audio: File | undefined) => {
+    if (!audio) return;
+    release();
+    if (audio.size > MAX_NARRATION_BYTES) {
+      setPhase({ kind: "error", key: "export.narration.tooBig" });
+      return;
+    }
+    setPhase({ kind: "decoding" });
+    try {
+      keep({ narration: await decodeNarration(audio), audio });
+      setPhase({ kind: "idle" });
+    } catch {
+      setPhase({ kind: "error", key: "export.narration.unreadable" });
+    }
+  };
+
+  const listen = () => {
+    if (!narration) return;
+    release();
+    onRestart();
+    playing.current = playNarration(narration);
+    setPhase({ kind: "listening" });
+    timer.current = window.setTimeout(() => {
+      playing.current?.();
+      playing.current = null;
+      setPhase({ kind: "idle" });
+    }, seconds * 1000);
+  };
+
+  const stopListening = () => {
+    release();
+    setPhase({ kind: "idle" });
+  };
+
+  const remove = () => {
+    stopListening();
+    onChange(null);
+    setMadeFor(null);
+    if (storeKey) void dropTake(storeKey);
+  };
+
+  const busy = phase.kind === "asking" || phase.kind === "decoding";
+  const stale = narration !== null && madeFor !== null && madeFor !== signature;
+  const button =
+    "flex items-center gap-1.5 rounded border px-2 py-1.5 text-[11px] transition border-ink-600 text-ink-200 hover:border-ink-400 hover:text-white disabled:opacity-50";
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {phase.kind === "recording" ? (
+          <>
+            <span className="flex items-center gap-1.5 text-[11px] text-red-300">
+              <span className="size-2 animate-pulse rounded-full bg-red-400" aria-hidden />
+              {t("export.narration.recording", {
+                elapsed: clock((now - phase.since) / 1000),
+                total: clock(seconds),
+              })}
+            </span>
+            <button type="button" onClick={() => void stop()} className={button}>
+              <Square size={11} />
+              {t("export.narration.stop")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" onClick={() => void record()} disabled={busy} className={button}>
+              <Mic size={12} />
+              {t(narration ? "export.narration.again" : "export.narration.record")}
+            </button>
+            <button type="button" onClick={() => file.current?.click()} disabled={busy} className={button}>
+              <Paperclip size={12} />
+              {t("export.narration.attach")}
+            </button>
+            <input
+              ref={file}
+              type="file"
+              accept="audio/*"
+              className="hidden"
+              onChange={(e) => {
+                void attach(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            {narration && (
+              <>
+                <button
+                  type="button"
+                  onClick={phase.kind === "listening" ? stopListening : listen}
+                  aria-pressed={phase.kind === "listening"}
+                  className={button}
+                >
+                  {phase.kind === "listening" ? <Square size={11} /> : <Play size={11} />}
+                  {t(phase.kind === "listening" ? "export.narration.stop" : "export.narration.listen")}
+                </button>
+                <span className="text-[11px] text-ink-300">
+                  {t("export.narration.ready", {
+                    length: clock(Math.min(seconds, narration.samples.length / narration.sampleRate)),
+                  })}
+                </span>
+                <button
+                  type="button"
+                  onClick={remove}
+                  aria-label={t("export.narration.remove")}
+                  title={t("export.narration.remove")}
+                  className="ml-auto flex size-6 items-center justify-center rounded text-ink-400 transition hover:text-white"
+                >
+                  <X size={13} />
+                </button>
+              </>
+            )}
+          </>
+        )}
+      </div>
+      <p
+        className={cn(
+          "text-[11px] leading-relaxed",
+          phase.kind === "error" || stale ? "text-amber-300" : "text-ink-400",
+        )}
+      >
+        {phase.kind === "error"
+          ? t(phase.key)
+          : stale
+            ? t("export.narration.stale")
+            : t(storeKey ? "export.narration.hint.kept" : "export.narration.hint")}
+      </p>
+    </div>
+  );
+}
+
 /** The preview's long side, in CSS pixels. */
 const PREVIEW_EDGE = 460;
 const PREVIEW_MAX_HEIGHT = 200;
@@ -665,6 +961,7 @@ function ExportPreview({
   look,
   still,
   sheet,
+  run,
 }: {
   doc: BoardDoc;
   pitchView: PitchView;
@@ -674,6 +971,8 @@ function ExportPreview({
   /** The time a single PNG is taken at; null plays the clip. */
   still: number | null;
   sheet: { scenes: number[]; longEdge: number } | null;
+  /** Changing it plays the clip again from its first frame. */
+  run: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [sheetUrl, setSheetUrl] = useState<string | null>(null);
@@ -715,7 +1014,7 @@ function ExportPreview({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [doc, pitchView, cssWidth, cssHeight, title, named, noted, transparent, still, isSheet]);
+  }, [doc, pitchView, cssWidth, cssHeight, title, named, noted, transparent, still, isSheet, run]);
 
   useEffect(() => {
     if (!isSheet) return;

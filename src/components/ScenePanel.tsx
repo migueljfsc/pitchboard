@@ -31,7 +31,8 @@ import {
   transitionInto,
   scenePace,
 } from "@/board/timeline";
-import { toMetres } from "@/board/sports";
+import { sportOf, toMetres } from "@/board/sports";
+import { OffsideControl } from "@/components/OffsideControl";
 import { useI18n } from "@/i18n/context";
 import type { Change } from "@/lib/history";
 import { cn } from "@/lib/utils";
@@ -239,6 +240,12 @@ export function ScenePanel({
             unit="%"
             onCommit={(v) => onDocChange(setSpotlight(doc, activeScene, v / 100), `spotlight:${scene.id}`)}
           />
+        </div>
+      )}
+
+      {sportOf(doc).offside && (
+        <div className={GROUP}>
+          <OffsideControl doc={doc} sceneIndex={activeScene} onDocChange={onDocChange} />
         </div>
       )}
 

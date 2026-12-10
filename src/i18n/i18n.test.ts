@@ -58,6 +58,8 @@ describe("the dictionaries", () => {
       "inspect.run.summaryWait",
       "inspect.runStyle.summary",
       "line.futsal.fixo",
+      "playbook.context",
+      "print.inFolder",
       "sport.futsal",
       "sport.futsal.lower",
       "view.3d",

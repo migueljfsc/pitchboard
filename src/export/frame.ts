@@ -16,13 +16,13 @@ import { sportOf } from "@/board/sports";
 export type Size = { width: number; height: number };
 
 /**
- * The shape of the frame. `board` is tight to the board (D28); the other two are
- * fixed shapes for where a clip is going — a square feed, a 16:9 player — with the
- * board letterboxed inside on the surround.
+ * The shape of the frame. `board` is tight to the board (D28); the others are fixed
+ * shapes for where a clip is going — a square feed, a 16:9 player, a 9:16 phone story —
+ * with the board letterboxed inside on the surround.
  */
-export type ExportShape = "board" | "square" | "wide";
+export type ExportShape = "board" | "square" | "wide" | "tall";
 
-export const EXPORT_SHAPES: readonly ExportShape[] = ["board", "square", "wide"];
+export const EXPORT_SHAPES: readonly ExportShape[] = ["board", "square", "wide", "tall"];
 
 /** Everything about an export's look that is not the board: the caption and the background. */
 export type ExportLook = {
@@ -78,6 +78,7 @@ export function exportSize(
 ): Size {
   if (shape === "square") return { width: even(longEdge), height: even(longEdge) };
   if (shape === "wide") return { width: even(longEdge), height: even((longEdge * 9) / 16) };
+  if (shape === "tall") return { width: even((longEdge * 9) / 16), height: even(longEdge) };
   const aspect = boardAspect(doc, view);
   return aspect >= 1
     ? { width: even(longEdge), height: even(longEdge / aspect) }

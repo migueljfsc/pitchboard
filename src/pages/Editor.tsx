@@ -28,6 +28,7 @@ import {
   Copy,
   Crosshair,
   FilePlus,
+  Printer,
   FolderOpen,
   Eye,
   FileText,
@@ -89,6 +90,12 @@ import type { StoredBoardSummary } from "@/share/api";
 import { useToasts } from "@/lib/useToasts";
 import { useExportJob } from "@/lib/useExportJob";
 import { lineUp, nudgeEntities, spaceEvenly, type Carry } from "@/board/interaction";
+import { clipText, copyClip, pasteClip, readClip } from "@/board/clipboard";
+import { PresentInk } from "@/components/PresentInk";
+import { PenTools } from "@/components/PenTools";
+import { usePenStyle } from "@/lib/usePenStyle";
+import type { PenStyle } from "@/share/penPrefs";
+import { printBoards, printSubtitle } from "@/export/print";
 import { useHistory, type Change } from "@/lib/history";
 import { useAutosave } from "@/lib/useAutosave";
 import { AUTOSAVE_MS, loadBoard, saveBoard } from "@/share/local";
@@ -329,6 +336,16 @@ export function Editor({ initialDoc }: Props = {}) {
   useEffect(() => {
     if (present) countUsage("present");
   }, [present]);
+  // The presenter's pen, and how many times its chalk has been wiped. Off whenever
+  // presenting starts or ends.
+  const [ink, setInk] = useState(false);
+  const [inkWipes, setInkWipes] = useState(0);
+  const [penStyle, setPenStyle] = usePenStyle();
+  const [inkFor, setInkFor] = useState(present);
+  if (inkFor !== present) {
+    setInkFor(present);
+    setInk(false);
+  }
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   // A floating menu: the board's right-click, the template picker, or the history.
@@ -1362,6 +1379,7 @@ export function Editor({ initialDoc }: Props = {}) {
     "divider",
     { label: t("bar.import"), title: t("bar.import.title"), icon: <Upload size={13} />, onSelect: () => setImportOpen(true) },
     { label: t("bar.export"), title: t("bar.export.title"), icon: <Download size={13} />, onSelect: () => setExportOpen(true) },
+    { label: t("file.print"), title: t("file.print.title"), icon: <Printer size={13} />, onSelect: () => void printBoards([{ doc, subtitle: printSubtitle(t, doc) }], pitchView) },
     "divider",
     {
       label: t("reset.positions"),
@@ -1628,6 +1646,16 @@ export function Editor({ initialDoc }: Props = {}) {
           setPlayback(!playing);
           return;
         }
+        if (e.key === "p" || e.key === "P") {
+          e.preventDefault();
+          setInk((on) => !on);
+          return;
+        }
+        if (e.key === "Backspace" || e.key === "Delete") {
+          e.preventDefault();
+          setInkWipes((n) => n + 1);
+          return;
+        }
         const scene =
           e.key === "]" || e.key === "ArrowRight" || e.key === "PageDown"
             ? activeScene + 1
@@ -1801,6 +1829,90 @@ export function Editor({ initialDoc }: Props = {}) {
     total,
     visible,
     zoomed,
+  ]);
+
+  // Copy and paste ride the browser's own events, so the clip reaches another tab without
+  // asking for clipboard permission. A field keeps them for its text; presenting and a
+  // dialog keep them from the board.
+  useEffect(() => {
+    const blocked = (e: ClipboardEvent) =>
+      tour ||
+      present ||
+      pending ||
+      shareOpen ||
+      importOpen ||
+      exportOpen ||
+      shortcutsOpen ||
+      paletteOpen ||
+      (e.target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) ||
+      (document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable);
+
+    const onCopy = (e: ClipboardEvent) => {
+      if (blocked(e) || !e.clipboardData) return;
+      const players = [...visible].filter((id) => selection.has(id));
+      const clip = copyClip(doc, activeScene, players, annotation ? [annotation] : []);
+      if (!clip) return;
+      e.preventDefault();
+      e.clipboardData.setData("text/plain", clipText(clip));
+      pushToast(
+        clip.players.length > 0
+          ? tn("toast.copiedPlayers", clip.players.length)
+          : t("toast.copiedShape"),
+      );
+    };
+
+    const onPaste = (e: ClipboardEvent) => {
+      if (blocked(e) || !e.clipboardData) return;
+      const clip = readClip(e.clipboardData.getData("text/plain"));
+      if (!clip) return;
+      e.preventDefault();
+      const pasted = pasteClip(doc, activeScene, clip, carry);
+      if (!pasted.ok) {
+        pushToast(t("toast.pasteOtherSport"));
+        return;
+      }
+      if (pasted.annotations.length === 0 && pasted.inPlace === pasted.players.length && pasted.missing === 0) {
+        if (pasted.players.length > 0) setSelection(new Set(pasted.players));
+        pushToast(tn("toast.pasteInPlace", pasted.players.length));
+        return;
+      }
+      if (pasted.doc === doc) return;
+      setDoc(pasted.doc);
+      if (pasted.players.length > 0) setSelection(new Set(pasted.players));
+      setAnnotation(pasted.annotations.at(-1) ?? null);
+      notify(
+        pasted.missing > 0
+          ? t("toast.pastedSome", { missing: pasted.missing })
+          : t("toast.pasted"),
+      );
+    };
+
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, [
+    activeScene,
+    annotation,
+    carry,
+    doc,
+    exportOpen,
+    importOpen,
+    notify,
+    paletteOpen,
+    pending,
+    present,
+    pushToast,
+    selection,
+    setDoc,
+    shareOpen,
+    shortcutsOpen,
+    t,
+    tn,
+    tour,
+    visible,
   ]);
 
   return (
@@ -2414,6 +2526,7 @@ export function Editor({ initialDoc }: Props = {}) {
               pitchView={pitchView}
               onClose={() => setExportOpen(false)}
               exportJob={exportJob}
+              narrationKey={cloud.board ? `board:${cloud.board.id}` : "local"}
             />
           )}
         </AnimatePresence>
@@ -2433,9 +2546,12 @@ export function Editor({ initialDoc }: Props = {}) {
                 board={doc.name}
                 scene={doc.scenes[resolveAt(doc, time).index]?.name ?? ""}
                 note={doc.scenes[resolveAt(doc, time).index]?.note ?? ""}
-                playing={playing}
+                playing={playing || ink}
                 onPlay={() => setPlayback(true)}
               />
+            )}
+            {present && (
+              <PresentInk on={ink} style={penStyle} playing={playing} scene={resolveAt(doc, time).index} wipes={inkWipes} />
             )}
             <Toaster toasts={toasts} onDismiss={dismissToast} />
             {!present && (
@@ -2490,6 +2606,11 @@ export function Editor({ initialDoc }: Props = {}) {
               playing={playing}
               onPlayingChange={setPlayback}
               onTimeChange={setTime}
+              ink={ink}
+              onInkChange={setInk}
+              onInkWipe={() => setInkWipes((n) => n + 1)}
+              penStyle={penStyle}
+              onPenStyleChange={setPenStyle}
               onExit={() => setPresent(false)}
             />
           ) : (
@@ -2685,6 +2806,11 @@ function PresentBar({
   playing,
   onPlayingChange,
   onTimeChange,
+  ink,
+  onInkChange,
+  onInkWipe,
+  penStyle,
+  onPenStyleChange,
   onExit,
 }: {
   speed: number;
@@ -2695,6 +2821,12 @@ function PresentBar({
   playing: boolean;
   onPlayingChange: (playing: boolean) => void;
   onTimeChange: (t: number) => void;
+  /** The presenter's pen: chalk over the board, never the document. */
+  ink: boolean;
+  onInkChange: (on: boolean) => void;
+  onInkWipe: () => void;
+  penStyle: PenStyle;
+  onPenStyleChange: (style: PenStyle) => void;
   onExit: () => void;
 }) {
   const { t } = useI18n();
@@ -2728,6 +2860,8 @@ function PresentBar({
       <span className="shrink-0 font-mono text-[11px] text-ink-400">
         {time.toFixed(1)}s / {total.toFixed(1)}s
       </span>
+
+      <PenTools ink={ink} onInkChange={onInkChange} onWipe={onInkWipe} style={penStyle} onStyleChange={onPenStyleChange} />
 
       <button
         type="button"

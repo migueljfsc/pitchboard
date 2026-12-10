@@ -1,7 +1,7 @@
 /**
  * What a path can mean.
  *
- * Five, and they are the only reason this app knows about paths at all — it is still not a
+ * Six, and they are the only reason this app knows about paths at all — it is still not a
  * router (D33's "no router" holds; a path is one more thing the address can be, read once,
  * because changing one is a page load rather than an event).
  *
@@ -9,6 +9,7 @@
  *   /app           the editor, on the board in progress.
  *   /board/<id>    a saved board, opened for editing. Needs an account.
  *   /share/<slug>  a published board, opened read-only. Needs nothing.
+ *   /playbook/<slug>  a published folder's boards, opened read-only. Needs nothing.
  *   /admin         the operator's usage view (D108). The Worker decides who sees data.
 
  *
@@ -17,6 +18,7 @@
 
 const BOARD_PATH = /^\/board\/([A-Za-z0-9_-]{22})$/;
 const SHARE_PATH = /^\/share\/([2-9bcdfghjkmnpqrstvwxz]{8})$/;
+const PLAYBOOK_PATH = /^\/playbook\/([2-9bcdfghjkmnpqrstvwxz]{8})$/;
 
 export const APP_PATH = "/app";
 
@@ -54,6 +56,10 @@ export const isAdminPath = (pathname = window.location.pathname): boolean =>
 
 export const boardPath = (id: string): string => `/board/${id}`;
 export const sharePath = (slug: string): string => `/share/${slug}`;
+export const playbookPath = (slug: string): string => `/playbook/${slug}`;
+
+export const readPlaybookSlug = (pathname = window.location.pathname): string | null =>
+  PLAYBOOK_PATH.exec(pathname)?.[1] ?? null;
 
 export const readBoardId = (pathname = window.location.pathname): string | null =>
   BOARD_PATH.exec(pathname)?.[1] ?? null;
