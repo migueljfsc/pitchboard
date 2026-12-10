@@ -3,6 +3,12 @@
 Notable changes to Pitchboard. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); SemVer once releases begin.
 
+## v1.4.0 (2026-12-10)
+
+### Feat
+
+- offside line, playbook links, print, narration, presenter pen and copy-paste
+
 ## v1.3.0 (2026-12-09)
 
 ### Feat
