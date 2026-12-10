@@ -3,6 +3,12 @@
 Notable changes to Pitchboard. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); SemVer once releases begin.
 
+## v1.4.1 (2026-12-10)
+
+### Fix
+
+- **squad**: a teammate's shirt number swaps the two shirts
+
 ## v1.4.0 (2026-12-10)
 
 ### Feat
