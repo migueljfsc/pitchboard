@@ -8,13 +8,13 @@ import {
   MAX_SHIRT,
   MAX_SQUAD,
   MAX_TEAM_NAME,
-  asShirtNumber,
   keeperOf,
   setPlayerLabel,
   setPlayerShirt,
-  shirtClash,
   shirtOf,
+  swapShirt,
 } from "@/board/players";
+import { useShirtField } from "@/lib/useShirtField";
 import { ColorPicker } from "@/components/ui/ColorPicker";
 import { contrastOn } from "@/lib/color";
 import type { Change } from "@/lib/history";
@@ -198,6 +198,7 @@ export function TeamControls({
                 onSelect={() => onSelectPlayer(p.id)}
                 onRename={(label) => onDocChange(setPlayerLabel(doc, p.id, label), `label:${p.id}`)}
                 onShirt={(text) => onDocChange(setPlayerShirt(doc, p.id, text), `number:${p.id}`)}
+                onSwap={(number, vacated) => onDocChange(swapShirt(doc, p.id, number, vacated), `number:${p.id}`)}
               />
             ))}
           <button
@@ -303,6 +304,7 @@ function SquadRow({
   onSelect,
   onRename,
   onShirt,
+  onSwap,
 }: {
   doc: BoardDoc;
   player: Player;
@@ -312,28 +314,10 @@ function SquadRow({
   onSelect: () => void;
   onRename: (label: string) => void;
   onShirt: (text: string) => void;
+  onSwap: (number: number, vacated: number) => void;
 }) {
   const { t } = useI18n();
-  // null while the field shows the committed shirt rather than a draft: a number another
-  // player wears is held here, in red, and never reaches the document.
-  const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? shirtOf(player);
-  const wanted = asShirtNumber(text);
-  const clash = wanted !== null ? shirtClash(doc, player.id, wanted) : null;
-
-  /** The next shirt along that nobody else on the team wears, or null at the end. */
-  const nextFree = (direction: 1 | -1): number | null => {
-    for (let n = player.number + direction; n >= 0 && n <= 99; n += direction) {
-      if (!shirtClash(doc, player.id, n)) return n;
-    }
-    return null;
-  };
-  const step = (direction: 1 | -1) => {
-    const n = nextFree(direction);
-    if (n === null) return;
-    setDraft(null);
-    onShirt(String(n));
-  };
+  const { clash, bad, input } = useShirtField(doc, player, onShirt, onSwap);
 
   return (
     <div
@@ -363,35 +347,31 @@ function SquadRow({
       <span
         className={cn(
           "flex shrink-0 items-stretch overflow-hidden rounded border transition",
-          clash
+          bad
             ? "border-red-500/70"
-            : "border-transparent hover:border-ink-600 focus-within:border-accent focus-within:bg-ink-900",
+            : clash
+              ? "border-accent/70"
+              : "border-transparent hover:border-ink-600 focus-within:border-accent focus-within:bg-ink-900",
         )}
       >
         <input
           type="text"
-          value={text}
+          {...input}
           maxLength={MAX_SHIRT}
           aria-label={t("inspect.number")}
-          aria-invalid={clash !== null}
-          title={clash ? t("inspect.clash", { who: clash.label || `#${shirtOf(clash)}`, number: clash.number }) : undefined}
-          onChange={(e) => {
-            const value = e.target.value;
-            setDraft(value);
-            const n = asShirtNumber(value);
-            if (n !== null ? !shirtClash(doc, player.id, n) : value.trim() !== "") {
-              onShirt(value);
-            }
-          }}
-          onKeyDown={(e) => {
-            if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-            e.preventDefault();
-            step(e.key === "ArrowUp" ? 1 : -1);
-          }}
-          onBlur={() => setDraft(null)}
+          title={
+            bad
+              ? t("inspect.shirtRange")
+              : clash
+                ? t("inspect.clash", {
+                    who: clash.label.trim() || t("inspect.playerPlaceholder", { number: shirtOf(clash) }),
+                    number: clash.number,
+                  })
+                : undefined
+          }
           className={cn(
             "w-8 bg-transparent py-0.5 text-center font-mono text-xs outline-none",
-            clash ? "text-red-300" : "text-ink-300",
+            bad ? "text-red-300" : "text-ink-300",
           )}
         />
       </span>

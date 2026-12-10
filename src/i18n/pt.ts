@@ -625,7 +625,8 @@ export const pt: Dictionary = {
   "inspect.name": "Nome",
   "inspect.number": "N.º",
   "inspect.playerPlaceholder": "Jogador {number}",
-  "inspect.clash": "{who} já usa o {number} nesta equipa.",
+  "inspect.clash": "{who} usa o {number}. Enter troca as camisolas.",
+  "inspect.shirtRange": "O número da camisola vai de 0 a 99.",
 
   // ----------------------------------------------------------------- export
   "export.title": "Exportar",

@@ -633,7 +633,8 @@ export const en = {
   "inspect.name": "Name",
   "inspect.number": "No.",
   "inspect.playerPlaceholder": "Player {number}",
-  "inspect.clash": "{who} already wears {number} for this side.",
+  "inspect.clash": "{who} wears {number}. Enter swaps your shirts.",
+  "inspect.shirtRange": "A shirt number runs from 0 to 99.",
 
   // ----------------------------------------------------------------- export
   "export.title": "Export",

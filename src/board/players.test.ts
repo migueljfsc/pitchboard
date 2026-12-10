@@ -11,6 +11,7 @@ import {
   setPlayerShirt,
   shirtClash,
   shirtOf,
+  swapShirt,
   switchSide,
   teamOf,
 } from "./players";
@@ -100,6 +101,12 @@ describe("setPlayerShirt", () => {
     expect(setPlayerShirt(doc, A, "10")).toBe(doc);
   });
 
+  it("refuses digits past 99, which would read as a number nobody wears", () => {
+    const doc = createBoardDoc();
+    expect(setPlayerShirt(doc, A, "222")).toBe(doc);
+    expect(setPlayerShirt(doc, A, "100")).toBe(doc);
+  });
+
   it("lets two players share a text", () => {
     const doc = setPlayerShirt(setPlayerShirt(createBoardDoc(), A, "ST"), B, "ST");
     expect(shirtOf(playerOf(doc, A))).toBe("ST");
@@ -115,6 +122,70 @@ describe("setPlayerShirt", () => {
     const doc = createBoardDoc();
     doc.teams[0].players[0] = { ...doc.teams[0].players[0], shirt: "TOOLONG" };
     expect(boardDocSchema.safeParse(doc).success).toBe(false);
+  });
+});
+
+describe("swapping shirts", () => {
+  const byNumber = (doc: BoardDoc, n: number) => doc.teams[0].players.find((p) => p.number === n)!;
+
+  it("hands the teammate the number the player wore before the edit", () => {
+    const doc = createBoardDoc();
+    const seven = byNumber(doc, 7).id;
+    const two = byNumber(doc, 2).id;
+    const swapped = swapShirt(doc, seven, 2, 7);
+    expect(byNumber(swapped, 2).id).toBe(seven);
+    expect(byNumber(swapped, 7).id).toBe(two);
+  });
+
+  it("gives back the number from before the edit, not one typed on the way", () => {
+    const doc = createBoardDoc();
+    const seven = byNumber(doc, 7).id;
+    const ten = byNumber(doc, 10).id;
+    const midway = setPlayerNumber(doc, seven, 12);
+    const swapped = swapShirt(midway, seven, 10, 7);
+    expect(byNumber(swapped, 10).id).toBe(seven);
+    expect(byNumber(swapped, 7).id).toBe(ten);
+    expect(swapped.teams[0].players.some((p) => p.number === 12)).toBe(false);
+  });
+
+  it("frees a number by renumbering, then takes it without a swap", () => {
+    const doc = createBoardDoc();
+    const two = byNumber(doc, 2).id;
+    const seven = byNumber(doc, 7).id;
+    const freed = setPlayerShirt(setPlayerShirt(doc, two, "2"), two, "22");
+    const taken = setPlayerShirt(freed, seven, "2");
+    expect(byNumber(taken, 2).id).toBe(seven);
+    expect(byNumber(taken, 22).id).toBe(two);
+  });
+
+  it("keeps the teammate's shirt text", () => {
+    const doc = createBoardDoc();
+    const two = byNumber(doc, 2).id;
+    const seven = byNumber(doc, 7).id;
+    const swapped = swapShirt(setPlayerShirt(doc, two, "C"), seven, 2, 7);
+    expect(swapped.teams[0].players.find((p) => p.id === two)).toMatchObject({ number: 7, shirt: "C" });
+  });
+
+  it("refuses when the number to give back is worn by someone else", () => {
+    const doc = createBoardDoc();
+    const seven = byNumber(doc, 7).id;
+    expect(swapShirt(doc, seven, 2, 9)).toBe(doc);
+    expect(swapShirt(doc, seven, 2, 2)).toBe(doc);
+    expect(swapShirt(doc, seven, 55, 7)).toBe(doc);
+  });
+
+  it("leaves the keeper's kit on the keeper, not on whoever takes the 1", () => {
+    const base = createBoardDoc();
+    const keeper = byNumber(base, 1).id;
+    const seven = byNumber(base, 7).id;
+    const doc: BoardDoc = {
+      ...base,
+      teams: [{ ...base.teams[0], keeper: { color: "#0891b2", textColor: "#ffffff" } }, base.teams[1]],
+    };
+    expect(keeperOf(doc.teams[0])).toBe(keeper);
+    const swapped = swapShirt(doc, seven, 1, 7);
+    expect(keeperOf(swapped.teams[0])).toBe(keeper);
+    expect(boardDocSchema.safeParse(swapped).success).toBe(true);
   });
 });
 

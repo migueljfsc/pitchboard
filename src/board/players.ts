@@ -118,6 +118,25 @@ export function setPlayerNumber(doc: BoardDoc, id: string, number: number): Boar
   return patchPlayer(doc, id, { number: wanted, shirt: undefined });
 }
 
+/**
+ * Give `id` the shirt `number` a teammate already wears, and that teammate `vacated` — the
+ * number `id` wore before the edit began. Refused when `vacated` is worn by anyone else, or
+ * when nobody wears `number` (that is a plain renumber). The teammate keeps any shirt text, and
+ * a keeper's kit stays on the player wearing it rather than following the 1.
+ */
+export function swapShirt(doc: BoardDoc, id: string, number: number, vacated: number): BoardDoc {
+  const other = shirtClash(doc, id, number);
+  if (!other || shirtClash(doc, id, vacated)) return doc;
+  const team = teamOf(doc, id)!;
+  const keeper = keeperOf(team);
+  let next = patchPlayer(doc, other.id, { number: vacated });
+  next = patchPlayer(next, id, { number, shirt: undefined });
+  if (keeper && team.keeper && !team.keeper.player && (keeper === id || keeper === other.id)) {
+    next = setKeeper(next, keeper);
+  }
+  return next;
+}
+
 /** A whole number the schema accepts as a shirt number, or null. */
 export function asShirtNumber(text: string): number | null {
   const n = Number(text);
@@ -125,13 +144,22 @@ export function asShirtNumber(text: string): number | null {
 }
 
 /**
+ * Text that is not a shirt at all: digits past 99, which read as a number on the token
+ * while the player wears another underneath.
+ */
+export function isBadShirt(text: string): boolean {
+  return /^\s*\d+\s*$/.test(text) && asShirtNumber(text) === null;
+}
+
+/**
  * What the token reads. A whole number from 0 to 99 is a renumber, and clears any shirt text;
- * anything else is shown in place of the number, which stays underneath. Two players may
- * share a shirt text — only numbers clash.
+ * anything else but digits is shown in place of the number, which stays underneath. Two
+ * players may share a shirt text — only numbers clash.
  */
 export function setPlayerShirt(doc: BoardDoc, id: string, text: string): BoardDoc {
   const number = asShirtNumber(text);
   if (number !== null) return setPlayerNumber(doc, id, number);
+  if (isBadShirt(text)) return doc;
   const shirt = text.trim().slice(0, MAX_SHIRT);
   return shirt ? patchPlayer(doc, id, { shirt }) : doc;
 }

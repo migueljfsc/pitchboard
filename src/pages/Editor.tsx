@@ -157,6 +157,7 @@ import {
   setKeeper,
   setPlayerLabel,
   setPlayerShirt,
+  swapShirt,
   shirtOf,
   switchSide,
 } from "@/board/players";
@@ -2329,6 +2330,7 @@ export function Editor({ initialDoc }: Props = {}) {
                 canStraighten={canStraighten}
                 onRename={(id, label) => setDoc(setPlayerLabel(doc, id, label), `label:${id}`)}
                 onShirt={(id, text) => setDoc(setPlayerShirt(doc, id, text), `number:${id}`)}
+                onSwapShirt={(id, number, vacated) => setDoc(swapShirt(doc, id, number, vacated), `number:${id}`)}
                 onTravelChange={onTravelChange}
                 onDelayChange={onDelayChange}
                 onRunStyleChange={onRunStyleChange}

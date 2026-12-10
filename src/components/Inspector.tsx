@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import type { BoardDoc, Player, RunEnd, RunStart } from "@/board/types";
 import { BALL_ID } from "@/board/types";
-import { MAX_LABEL, MAX_SHIRT, asShirtNumber, displayName, keeperOf, shirtClash, shirtOf } from "@/board/players";
+import { MAX_LABEL, MAX_SHIRT, displayName, keeperOf, shirtOf } from "@/board/players";
+import { useShirtField } from "@/lib/useShirtField";
 import { sportOf } from "@/board/sports";
 import type { Carry } from "@/board/interaction";
 import {
@@ -64,6 +65,8 @@ type Props = {
   canStraighten: boolean;
   onRename: (playerId: string, label: string) => void;
   onShirt: (playerId: string, text: string) => void;
+  /** Gives the player a teammate's number, and the teammate `vacated`. */
+  onSwapShirt: (playerId: string, number: number, vacated: number) => void;
   onTravelChange: (ms: number | null) => void;
   onDelayChange: (ms: number | null) => void;
   /** How the selected players' runs into this scene start and finish. */
@@ -121,6 +124,7 @@ export function Inspector({
   canStraighten,
   onRename,
   onShirt,
+  onSwapShirt,
   onTravelChange,
   onDelayChange,
   onRunStyleChange,
@@ -269,6 +273,7 @@ export function Inspector({
             nameRef={nameRef}
             onRename={onRename}
             onShirt={onShirt}
+            onSwapShirt={onSwapShirt}
           />
         )}
         {!player && !ballOnly && (
@@ -866,34 +871,22 @@ function IdentityFields({
   nameRef,
   onRename,
   onShirt,
+  onSwapShirt,
 }: {
   doc: BoardDoc;
   player: Player;
   nameRef: React.RefObject<HTMLInputElement | null>;
   onRename: (playerId: string, label: string) => void;
   onShirt: (playerId: string, text: string) => void;
+  onSwapShirt: (playerId: string, number: number, vacated: number) => void;
 }) {
-  /** null while the field is showing the committed shirt rather than a draft. */
   const { t } = useI18n();
-  const [draft, setDraft] = useState<string | null>(null);
-  const text = draft ?? shirtOf(player);
-
-  const wanted = asShirtNumber(text);
-  const clash = wanted !== null ? shirtClash(doc, player.id, wanted) : null;
-
-  /** The next shirt along that nobody else on the team wears, or null at the end. */
-  const nextFree = (direction: 1 | -1): number | null => {
-    for (let n = player.number + direction; n >= 0 && n <= 99; n += direction) {
-      if (!shirtClash(doc, player.id, n)) return n;
-    }
-    return null;
-  };
-  const step = (direction: 1 | -1) => {
-    const n = nextFree(direction);
-    if (n === null) return;
-    setDraft(null);
-    onShirt(player.id, String(n));
-  };
+  const { clash, bad, input } = useShirtField(
+    doc,
+    player,
+    (text) => onShirt(player.id, text),
+    (number, vacated) => onSwapShirt(player.id, number, vacated),
+  );
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -914,46 +907,39 @@ function IdentityFields({
           <span
             className={cn(
               "flex items-stretch overflow-hidden rounded border bg-ink-900 transition",
-              clash
+              bad
                 ? "border-red-500/70 focus-within:border-red-400"
-                : "border-ink-600 hover:border-ink-400 focus-within:border-accent",
+                : clash
+                  ? "border-accent/70"
+                  : "border-ink-600 hover:border-ink-400 focus-within:border-accent",
             )}
           >
             <input
               type="text"
-              value={text}
+              {...input}
               maxLength={MAX_SHIRT}
-              aria-invalid={clash !== null}
-              onChange={(e) => {
-                const value = e.target.value;
-                setDraft(value);
-                const n = asShirtNumber(value);
-                if (n !== null ? !shirtClash(doc, player.id, n) : value.trim() !== "") {
-                  onShirt(player.id, value);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
-                e.preventDefault();
-                step(e.key === "ArrowUp" ? 1 : -1);
-              }}
-              onBlur={() => setDraft(null)}
               className={cn(
                 "w-full min-w-0 bg-ink-900 px-2 py-1 font-mono text-xs outline-none",
-                clash ? "text-red-300" : "text-ink-200",
+                bad ? "text-red-300" : "text-ink-200",
               )}
             />
           </span>
         </label>
       </div>
 
-      {clash && (
+      {bad ? (
         <p role="alert" className="text-[11px] leading-relaxed text-red-300">
-          {t("inspect.clash", {
-            who: clash.label.trim() || t("inspect.playerPlaceholder", { number: shirtOf(clash) }),
-            number: clash.number,
-          })}
+          {t("inspect.shirtRange")}
         </p>
+      ) : (
+        clash && (
+          <p role="status" className="text-[11px] leading-relaxed text-ink-300">
+            {t("inspect.clash", {
+              who: clash.label.trim() || t("inspect.playerPlaceholder", { number: shirtOf(clash) }),
+              number: clash.number,
+            })}
+          </p>
+        )
       )}
     </div>
   );

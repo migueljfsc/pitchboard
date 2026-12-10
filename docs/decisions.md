@@ -606,6 +606,14 @@ skip to the next free shirt. Rows keep the team's order and never reorder — it
 slot order (D11); a re-sort looked like players arriving, and a drag would decide who stands where
 on the next reset.
 
+**A teammate's number swaps shirts** (`swapShirt`, `useShirtField`). A free number or a text is
+written as it is typed; a worn one is held as a draft and swapped on Enter or on leaving the field,
+the teammate taking the number this player wore when the field was entered, not one typed on the
+way. Swapping two shirts needed a spare number in between, and a coach read the refusal as the board
+remembering the old numbers. Digits past 99 are refused rather than kept as shirt text: "222" read
+as a number while the player wore another underneath. A keeper's kit stays on the keeper, not on
+whoever takes the 1.
+
 ## D126 — A visual identity, and the editor's bottom half
 **The chrome is the ground the pitch sits on.** The `ink-*` scale is dark grass, not near-black.
 **Chalk** (`--color-accent`, `#eef1ea`, the pitch lines' colour) marks primary actions and what is
